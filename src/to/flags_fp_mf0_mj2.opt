@@ -1,0 +1,1 @@
+-fno-omit-frame-pointer -malign-functions=0 -malign-jumps=2

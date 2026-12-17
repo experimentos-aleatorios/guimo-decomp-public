@@ -1,0 +1,3 @@
+-malign-functions=0
+-O2
+-fno-strength-reduce

@@ -1,0 +1,1 @@
+-malign-jumps=4 -malign-loops=4 -malign-functions=4 -fvolatile-global

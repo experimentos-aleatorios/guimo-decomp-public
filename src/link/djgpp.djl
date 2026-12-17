@@ -1,0 +1,2217 @@
+/* src/link/djgpp.djl — the project's LINKER SCRIPT: DJGPP's own `lib/djgpp.djl`
+ * with the section EXTENTS pinned to the target's measured extents.
+ *
+ * WHY (round s20_extent, item S19).  The pinned `lib/djgpp.djl` derives every
+ * section size from CONTENT: `.text` ends at ALIGN(0x200) of the last input
+ * section, `.data` likewise, `.bss` likewise.  That is correct for a complete
+ * program and catastrophic for a partial one: our first 464,384-B image ended
+ * its `.text` at 0x71200 instead of the target's 0x73200, so **523 of the 642
+ * census game functions (341,371 B, 85.5 %) sat ABOVE our section end** and could
+ * not be represented by the compare at all, and `.bss` was 12,288 B instead of
+ * 18,432 so `__stubinfo`/`end` resolved 0x1810 low and the byte-exact crt0.o
+ * read 58.89 %.
+ *
+ * THE LAW THIS FILE PINS (all four numbers measured from `game/guimo.exe`'s own
+ * COFF header, re-derivable with `python3 tools/gd/coffimg.py sect game/guimo.exe`):
+ *     text_start 0x10a8  .text 0x72158 B -> end 0x73200
+ *     .data  vaddr 0x73200  size 0x13a00 B -> end 0x86c00
+ *     .bss   vaddr 0x86c00  size 0x4800  B -> end 0x8b400
+ *
+ * Everything ELSE in the script is the package's own text, unchanged: the same
+ * `0x1000+SIZEOF_HEADERS` text base, the same `.ctor`/`.dtor` bracketing, the
+ * same `etext`/`edata`/`end` symbol assignments at the CONTENT end (not at the
+ * pinned end), the same `*(.bss)` then `*(COMMON)` order.
+ *
+ * THE FILLER IS 0xCC, NEVER A TARGET BYTE.  `FILL(0xcc)` makes every hole the
+ * pinned extents create (0x71200..0x73200 in `.text`, and the whole unclaimed
+ * tail of `.data`) read 0xCC, the same distinguishable filler `coffsplit.py`
+ * uses for its placement gaps.  No byte of the target's own code or data is
+ * copied into a hole, so a coverage figure can never rise from this file: what
+ * it buys is REPRESENTABILITY (a matched row above the old section end becomes
+ * comparable) and the two structural clauses, not a match.
+ *
+ * HOW IT REACHES THE LINKER: djgpp's `lib/specs` ends its link command with
+ * `-Tdjgpp.djl`, and ld resolves a `-T` script by NAME in the directories given
+ * by PRECEDING -L options (`%{L*}` expands before that, and before `%D%/lib`).
+ * So `tools/build_rebuild.sh` mounts this directory as F: and passes `-LF:/`,
+ * exactly the mechanism the P5b `LIBDIR` knob already uses for `LIBC.A`.
+ *
+ * NOT TARGET SOURCE.  This is build instrumentation: it changes where sections
+ * END, never what is in them.  A file named `djgpp.djl` (this file's name on the
+ * search path) is an ld naming requirement, not an identity claim.
+ *
+ * MEASURED TRAP (first attempt, this round): writing the .data/.bss ends as
+ * `ADDR(.data) + 0x13a00` INSIDE the .data body makes ld 2.7.2 answer
+ *     "ADDR forward reference of section .data"
+ * and emit NO image at all.  `SIZEOF(.data)+ADDR(.data)` is legal only in the
+ * .bss section HEADER (where the original script uses it).  The extents are
+ * therefore pinned as ABSOLUTE vaddrs — which is the same law, and fails loudly
+ * if .text ever overflows into 0x73200.
+ */
+OUTPUT_FORMAT("coff-go32")
+ENTRY(start)
+SECTIONS
+{
+  .text  0x1000+SIZEOF_HEADERS : {
+    *(.text)
+    etext  =  . ; _etext = .;
+    /* ---- round s85_tail212, item S79-Q2/S78-Q1: THE `.text` TAIL IS A ZERO PAD.
+     * MEASURED from the target (`probes/s85_tail212/tailpad.py`, clauses T1..T3):
+     * the target's own `.text` CONTENT ends at 0x7312c (= 0x72084 from the
+     * section's 0x10a8 base, which is where `etext` lands once the plan's last
+     * row LC_146.O ends), the section runs to 0x73200 because
+     * `data_start == align200(text_end)` is the toolchain law, and those
+     * **212 B are ALL ZERO** in the target -- it is ld's ALIGN(0x200) padding of
+     * the next section, not program content.  The old script filled that pad
+     * with 0xCC, so 113 of the 552 remaining A1 bytes were pad bytes that could
+     * never compare equal (probes/s84_stubtab/runmap.txt, owner `PLANROW 116 B`).
+     * The 0xCC filler is KEPT for every genuine hole (it stops a hole from ever
+     * reading as a match); it is narrowed here to the region that is CONTENT,
+     * and the pad is stated from the target's measured bytes.  If `.text`
+     * content ever ends ABOVE 0x72084 the backward location move below makes ld
+     * fail loudly instead of silently shifting every later row. */
+    FILL(0xcc)
+    . = 0x72084;
+    FILL(0x00)
+    . = 0x72158;
+  }
+  .data  0x73200 : {
+    djgpp_first_ctor = . ;
+    *(.ctor)
+    djgpp_last_ctor = . ;
+    djgpp_first_dtor = . ;
+    *(.dtor)
+    djgpp_last_dtor = . ;
+    CRT0ST.O(.data)
+    GDATA.O(.data)
+
+    /* ---- round `s47_datatail`, item OPEN(S46-Q1) -------------------------
+     * THE LIBRARY `.data` TAIL IS AN ORDER FACT, and our link cannot express it
+     * by itself.  MEASURED (`tools/gd/dataorder.py`, both images, 665+ archive
+     * members): the target's tail 0x85988..0x86b54 and ours contain the SAME
+     * member SET -- `diff` printed **0 absent, 0 extra, 18/18 shifted** -- so no
+     * byte is missing and no source is missing; only the SEQUENCE differs.  The
+     * cause is our own construction: those members reach `.data` as per-function
+     * SLICES (`LC_0xx.O`, `D_0x.O`) whose order is the `.text` LAYOUT order, not
+     * the ARCHIVE SCAN order the original link used.
+     *
+     * So the sequence is stated here, from the target's own measured placement
+     * table (`probes/s47_datatail/target_data.tsv`: every row content-verified,
+     * 0 differing non-reloc bytes, unique offset).  Positions are stated, not
+     * bytes: each slot is filled by the object gcc built, and every hole the
+     * locators create is FILL(0xcc) -- no target byte is copied here.
+     *
+     * NOT stated (and left to the catch-all `*(.data)` at the end): the members
+     * whose `.data` is too thin for a content search to decide (<= 4 non-zero
+     * bytes: `stdin/stdout/stderr/stdprn/stdaux/frlist`, `strtold`, `clock`,
+     * `mcount`, ...).  Their slots in the target are the 0xcc holes this block
+     * leaves; naming them needs a symbol-derived address, not a content match
+     * (OPEN(S47-Q1)).  Re-derive the table:
+     *     python3 tools/gd/dataorder.py map --image game/guimo.exe \
+     *       --archive <WORK>/probes/p5_stamp/ar/LIBC.A \
+     *       --archive <TC>/lib/libgcc.a --archive <TC>/lib/libm.a --emit T.tsv
+     *     python3 tools/gd/dataorder.py diff T.tsv BUILD.tsv
+     */
+    /* THE SEQUENCE, in the target's measured order.  A hole is filled by the
+     * object whose CONTENT equals the target's bytes at that address (round
+     * s48 named six of them this way, by the slices' own bytes); a hole no
+     * object's content can be matched to stays a 0xCC filler object
+     * (`mkpad.py`; a size is a hole, never a target byte).  The members whose
+     * `.data` is too thin for a content search (stdin/stdout/stderr, frlist,
+     * stdprn/stdaux, strtold) are placed where their measured SIZES leave room.
+     *
+     * ROUND s48 -- `OPEN(S47-Q1)` CLOSED: the 340-B span 0x85988..0x85adc is
+     * the GAME's `.data` CONTINUING past s46's boundary, not a library hole.
+     * MEASURED, not guessed: 335 four-byte operands in the target's `.text`
+     * land inside it and the code they belong to is game code
+     * (`0x6551b fmul [0x859d0]`, `0x65541 cmp byte [0x859dc],1`,
+     * `0x65af1 mov eax,[0x85a64]/[0x85a68]` -- probes/s48_holes/scan_holes.py).
+     * So the thin content match that put `uclock.o` at 0x85a68 was a FALSE
+     * MATCH on the 4-byte -1 sentinel.  The span is declared by GDATA2.O,
+     * GENERATED from the target's own bytes by probes/s48_holes/gen_holes.py
+     * (a byte-exact blob is not recovered semantics -- same standing as s46's
+     * src/gdata/gdata.c).
+     *
+     * ROUND s49_libslot -- `OPEN(S48-Q1)` CLOSED, and s48's boundary moved 4 B
+     * EARLIER: the span is 0x85988..0x85ad8 (336 B), not ..0x85adc.  The last
+     * 4 B of s48's span are `_new_han.o`'s own `.data` (the pointer
+     * `___new_handler`), and the proof is a REFERENCE rather than a content
+     * match -- a 4-byte ZERO window matches everywhere (the same false-match
+     * class as uclock.o above).  MEASURED: the value 0x85ad8 occurs exactly 3
+     * times as a 4-byte operand in the target's whole `.text`, and all 3 sites
+     * are inside the two objects that reference it -- `_op_new.c`'s
+     * `___builtin_new` at 0x667c0 (ref 0x667ca) and `_new_han.o`'s
+     * `set_new_handler` at 0x667fc (refs 0x66803, 0x66812)
+     * (`probes/s49_libslot/newhandler.py`, plant = the s48 image, which BITES
+     * on all three).  So the library `.data` starts at 0x85ad8, and id_c.o
+     * follows at 0x85adc as s48 measured. */
+    GDATA2.O(.data)    /* 0x85988..0x85ad8  game `.data` (336 B)      */
+    LC_003.O(.data)    /* 0x85ad8  _new_han.o    4 B: ___new_handler  */
+    D_06.O(.data)      /* 0x85adc  id_c.o      120 B                  */
+    LC_005.O(.data)    /* 0x85b54  crt1.o       16 B                  */
+    LC_019.O(.data)    /* 0x85b64  gopint.o    104 B                  */
+    LC_025.O(.data)    /* 0x85bcc  conio.o      36 B                  */
+    D_03.O(.data)      /* 0x85bf0  ct_upper.o  260 B                  */
+    LC_029.O(.data)    /* 0x85cf4  +4: a 4-B ALL-ZERO member (its `.data`
+                        * is 00 00 00 00, which is the target's content at
+                        * 0x85cf4 too).  SIZE ARITHMETIC, not a content proof:
+                        * an all-zero window cannot be attributed (dataorder
+                        * L3), so this names a 4-byte zero slot, nothing more.
+                        * It used to sit in the `.data` tail; s49 moved it here
+                        * because _new_han.o's 4 B had to take 0x85ad8. */
+    LC_031.O(.data)    /* 0x85cf8  dpmiexcp.o  100 B                  */
+    LC_032.O(.data)    /* 0x85d5c  rand.o's `_next` 8 B (all zero)     */
+    /* ROUND s91_datswap -- THE TWO 4-B `ff ff ff ff` STATICS ARE SWAPPED.
+     * MEASURED from the target's own operands, not from content (the values are
+     * identical, so content cannot decide it): 0x85d64 is referenced by exactly
+     * 2 sites, both inside `___main`/main.o (0x6a1d8, 0x6a1df =
+     * _been_there_done_that.2); 0x861c0 by exactly 6, all inside fsext.o's three
+     * rows (0x6f19e, 0x6f1a5, 0x6f233, 0x6f23a, 0x6f2c5, 0x6f2cc =
+     * fsext's `_init_count.8`).  The s90 image had the EXACT REVERSE.  Both
+     * slices are 4 B of the same value, so this swap moves NO byte of .data and
+     * NO other member's address -- `probes/s91_datswap/datswap91.py` D1..D5. */
+    LC_035.O(.data)    /* 0x85d64  main.o 4 B: _been_there_done_that.2 */
+    D_02.O(.data)      /* 0x85d68  ct_lower.o  260 B                  */
+    LC_062.O(.data)    /* 0x85e6c  abort.o      12 B                  */
+    LC_063.O(.data)    /* 0x85e78  putenv.o     20 B                  */
+    LC_064.O(.data)    /* 0x85e8c  _use_lfn.o   12 B                  */
+    D_05.O(.data)      /* 0x85e98  +4: content 08 00 00 00 == target  */
+    LC_071.O(.data)    /* 0x85e9c  dosio.o      32 B                  */
+    LC_080.O(.data)    /* 0x85ebc  +8: 8 zeros == the target          */
+    LC_081.O(.data)    /* 0x85ec4  doprnt.o    352 B                  */
+    D_00.O(.data)      /* 0x86024  scattrib.o    4 B                  */
+    LC_089.O(.data)    /* 0x86028  doscan.o    260 B                  */
+    G_04.O(.data)      /* 0x8612c  stdout.o     28 B                  */
+    LC_093.O(.data)    /* 0x86148  +8: this slice's `.data` IS a code pointer,
+                        * and its own RELOC resolves to __stdio_cleanup_proc at
+                        * 0x6ebc8 -- exactly the target's `c8 eb 06 00`, then
+                        * four zero bytes (LC_137).  MEASURED s48: the object's
+                        * .data was zero + one `.text` reloc at +0. */
+    LC_095.O(.data)    /* 0x8614c  __write.o's own 4-B `.data`, ALL ZERO.
+                        * PROVEN by a reference, not by content (s49): the
+                        * slice's own `__write` reads it at 0x6ed18
+                        * (`8b 15 4c 61 08 00` in the target = 0x8614c), a site
+                        * inside LC_095.O itself.  s48 had LC_137 here on size
+                        * arithmetic; LC_137 moved to the `.data` tail. */
+    LC_104.O(.data)    /* 0x86150  doserr2e.o  112 B                  */
+    LC_107.O(.data)    /* 0x861c0  fsext.o 4 B: _init_count.8 (s91 swapped */
+    D_01.O(.data)      /*   with main.o's static above -- see the note)  */
+    D_04.O(.data)      /* 0x863c8  frlist.o     92 B                  */
+    G_03.O(.data)      /* 0x86424  stdin.o      28 B                  */
+    G_05.O(.data)      /* 0x86440  stderr.o     28 B                  */
+    LC_124.O(.data)    /* 0x8645c  lconv.o      48 B                  */
+    LC_132.O(.data)    /* 0x8648c  ctime.o   1,520 B                  */
+    LC_133.O(.data)    /* 0x86a7c  +4: 4 zeros == the target          */
+    G_07.O(.data)      /* 0x86a80  stdprn.o     28 B                  */
+    G_06.O(.data)      /* 0x86a9c  stdaux.o     28 B                  */
+    LC_136.O(.data)    /* 0x86ab8  strtold.o   156 B  -> ends 0x86b54 */
+    /* ROUND s48: the remaining 4-B-slice members.  Their content is ALL ZERO
+     * and the target's tail 0x86b54..0x86c00 is ALL ZERO too, so they sit here
+     * (no claim about which member owns which 4 B -- the content is identical). */
+    LC_137.O(.data)    /* 0x86b54  read.o's own 4-B `.data`,
+                        * `___libc_read_termios_hook`, ALL ZERO -- PROVEN by the
+                        * reference inside `__read` at 0x720f1
+                        * (`8b 15 54 6b 08 00` = 0x86b54 in the target). */
+    /* ROUND s84_stubtab -- `STUBS.O(.data)` REMOVED.  `src/stub/stubs.c` left the
+     * link entirely this round (its only remaining references were three
+     * MISSPELLED symbol uses in src/tier/tier_o.c, fixed there; `probes/s84_stubtab/
+     * refcensus84.py` is the census that proves it, with a plant).  Its 4-B
+     * `.data` slot at 0x86b58 was pure zero, so the tail object below was
+     * regenerated 4 B LONGER (168 B, 0x86b58..0x86c00) to keep the section's
+     * byte count and the FILL out of the target's zero tail. */
+    GDATA3.O(.data)    /* 0x86b58..0x86c00  the `.data` tail, ALL ZERO (168 B,
+                        * GENERATED -- probes/s48_holes/gen_holes.py).  Declared
+                        * as an object, not left to FILL(0x00): a zero FILL
+                        * would make every future hole in `.data` read equal
+                        * for free and poison the region's own coverage number. */
+
+    *(.data)
+     edata  =  . ; _edata = .;
+     FILL(0xcc)
+     . = 0x13a00;
+  }
+  .bss  0x86c00 :
+  {
+    *(.bss)
+    *(COMMON)
+     end = . ; _end = .;
+     . = 0x4800;
+  }
+
+  /* ---- ABSOLUTE ADDRESS STUBS (round `s21_bss`, item S20) ----------------
+   * `src/stub/stubs.c` used to define these as `char g_<addr>[1]`, i.e. as
+   * TENTATIVE definitions, which the linker turns into COMMON symbols — and
+   * `*(COMMON)` is part of `.bss`.  Measured cost, from a link map:
+   * `COMMON 0x4c STUBS.O` (19 symbols x 4-byte alignment = 76 B) sitting
+   * between crt0's own COMMON block and `npxsetup.o`'s, which moved
+   * `__stubinfo`/`end` and made every absolute `.bss` immediate in the
+   * byte-exact `crt0` wrong.  Their names ALREADY carry the target address
+   * (they were derived from the census's own operands), so stating that
+   * address here is the faithful form: no storage is allocated, and a
+   * reference to one resolves to the target's value instead of an invented
+   * .bss address.  None of them is in `.bss` (four are `.text` literals,
+   * fifteen are `.data` globals), so no `.data` byte is affected either.
+   * Re-derive the list: grep '^extern char g_' src/stub/stubs.c           */
+  _g_1aecc = 0x1aecc;   _g_1d5e4 = 0x1d5e4;   _g_28d00 = 0x28d00;   _g_29090 = 0x29090;   _g_2e054 = 0x2e054;   _g_2e084 = 0x2e084;   _g_2e0a4 = 0x2e0a4;   _g_2e0b4 = 0x2e0b4;   _g_2e0d4 = 0x2e0d4;   _g_30468 = 0x30468;   _g_3046e = 0x3046e;
+  _g_28e18 = 0x28e18;   _g_2b248 = 0x2b248;
+  /* round `s84_stubtab`: `_str_4b3b0` (src/tier/tier_o.c's `extern char
+   * str_4b3b0[]`, the "GUIMO.DNA" literal pushed at 0x4b3f0's row) was the LAST
+   * symbol stubs.c still had to DEFINE -- a 4-B `.data` placeholder whose value
+   * was never the target's.  Its name states the target's address (0x4b3b0, a
+   * `.text` literal), so it joins this absolute block and the placeholder dies
+   * with the object. */
+  _str_4b3b0 = 0x4b3b0;
+  /* round `m18_4b3c0`: the recovered 0x4b3c0 body (src/g25/g27load.c) reads the
+   * same "GUIMO.DNA" literal as t_4b490, via the `_g_<hex>` convention the
+   * carriers use.  An alias of `_str_4b3b0` at the same absolute address; it
+   * emits no byte and exists so the C body carries a real DIR32 relocation
+   * instead of a pinned address. */
+  _g_4b3b0 = 0x4b3b0;
+
+  /* ---- round `s84_stubtab`: the THREE MISSPELLED REFERENCES ----------------
+   * `probes/s84_stubtab/refcensus84.py` (R2/R3/R4) measured that these three
+   * names are the ONLY undefined symbols in the whole link that a
+   * `src/stub/stubs.c` BRIDGE was still resolving, and that each name's CORRECT
+   * spelling is defined in the linked image at exactly the address the TARGET's
+   * own `e8` call names:
+   *     ____builtin_delete                       (TO_16D0.O, call site 0x951d)
+   *         -> library `___builtin_delete`      0x6679c  (MAP.TXT; same function
+   *            src/tier/tier_fp.c already calls as `__builtin_delete`)
+   *     ___go32_dpmi_free_iret_wrapper           (TO_12A0.O 0x9245, TO_16D0.O 0x950f)
+   *         -> library `__go32_dpmi_free_iret_wrapper`            0x680b0
+   *     ___go32_dpmi_set_protected_mode_interrupt_vector
+   *                                              (TO_12A0.O 0x923b, TO_16D0.O 0x9505)
+   *         -> library `__go32_dpmi_set_protected_mode_interrupt_vector` 0x680f0
+   * The names are spelled correctly in `src/tier/tier_o.c` now, but the tier TU
+   * is linked from CACHED slices (see OPEN(S84-Q1)), so the statement that makes
+   * this build's operands right is here: the address each wrong name MEANS.
+   * This is the s21/s37/s38 absolute-symbol device, not a byte pin -- ld still
+   * computes every rel32 from these addresses. */
+  ____builtin_delete = 0x6679c;
+  ___go32_dpmi_free_iret_wrapper = 0x680b0;
+  ___go32_dpmi_set_protected_mode_interrupt_vector = 0x680f0;
+  _g_85134 = 0x85134;   _g_85233 = 0x85233;   _g_85238 = 0x85238;
+  _g_85248 = 0x85248;   _g_85290 = 0x85290;   _g_85460 = 0x85460;
+  _g_859c8 = 0x859c8;   _g_859cc = 0x859cc;   _g_859e4 = 0x859e4;
+  _g_859e8 = 0x859e8;   _g_85abc = 0x85abc;   _g_85ac0 = 0x85ac0;
+  _g_85ac4 = 0x85ac4;   _g_85acc = 0x85acc;   _g_85ad4 = 0x85ad4;
+  /* round `s57_rung5`: the record table's flag/value slots the 0x6666c row
+   * writes through a cursor (`movl $1,_g_85ac8` is an absolute store) */
+  _g_85ac8 = 0x85ac8;   _g_85ad0 = 0x85ad0;
+
+  /* ---- round `s61_small`: the MIDI record table, the priority stack ------
+   * 0x656d8 reads the flag byte `cmpb $0x0,_g_859dc` and the 12-B record
+   * table at 0x859ec (base as a mov imm + lea displacement); 0x5f4c0 shifts
+   * the 12-B records between 0x853ac and 0x853a0, base values as imm32 and
+   * displacements on both. */
+  _g_859dc = 0x859dc;   _g_859ec = 0x859ec;
+  _g_853a0 = 0x853a0;   _g_853ac = 0x853ac;
+
+  /* ---- round `s39_preset6`: the pseudo-random table and its index ---------
+   * SIX preset rows (0x2bd74, 0x2c9f4, 0x39a7c, 0x39f9c, 0x3e76c, 0x402dc)
+   * read `mov 0x7512c(,%eax,4),%edx` through `mov 0x8512c,%eax` / `incl
+   * 0x8512c` / `movl $0x0,0x8512c`: both operands are ABSOLUTE moffs in the
+   * target, i.e. .data globals, and .data is the same size on both sides, so
+   * stating the addresses here allocates nothing and claims no byte.  The two
+   * are 0x10000 B apart = 16,384 ints. */
+  _g_7512c = 0x7512c;   _g_8512c = 0x8512c;
+
+  /* ---- round `s56_dma`: the 8-bit DMA programming pair -------------------
+   * 0x5e1c4 / 0x5e254 write the DMA mode byte to 0x86c10, read the base from
+   * 0x85298 and the page register from the table at 0x85258 (4-byte stride,
+   * `movw 0x85258(,%ebx,4),%dx`).  All three are ABSOLUTE operands in the
+   * target, i.e. .data globals; .data is the same size on both sides, so
+   * stating the addresses here allocates nothing and claims no byte. */
+  _g_86c10 = 0x86c10;   _g_85298 = 0x85298;   _g_85258 = 0x85258;
+
+  /* ---- round `s35_famresid`: the two references of the 0x3f58c row -------
+   * 0x3f58c CALLS 0x4be20 (game code no TU has written yet) and passes the
+   * literal at 0x3f579 ("Eat this!", read out of the target's own bytes).
+   * Stating both addresses here makes the row's `call` displacement and its
+   * `push $imm` carry the target's own values; no byte of either is claimed
+   * and no storage is allocated.  When 0x4be20's TU lands, the stub goes. */
+  _g_4be20 = 0x4be20;   _g_3f579 = 0x3f579;
+
+  /* ---- round `s36_g5`: the three callees of the 0x4xxx/0x5xxx band -------
+   * 0x4ad0 and 0x5eac both call 0x1f60 (a 626-B game function, census row
+   * 0x1f60), 0x4ad0/0x4b70/0x529c call 0x6679c (libgcc `operator delete`,
+   * _op_dele.o) and 0x4ad0/0x529c call 0x667b0 (libgcc `operator new`,
+   * _op_vnew.o).  Stating the addresses here makes every `call` displacement
+   * carry the target's own value while the callee bodies stay unwritten; no
+   * byte of theirs is claimed and no storage is allocated.  The two libgcc
+   * members are ALREADY in the link as members -- these names are separate
+   * absolute symbols, so nothing is duplicated. */
+  _g_1f60 = 0x1f60;     _g_6679c = 0x6679c;   _g_667b0 = 0x667b0;
+  /* the two format literals this round's rows pass to sprintf: target data
+   * whose owning TU is not written yet (see src/g5/g5.c for the measured
+   * reason -- an emitted literal landed inside an UNPLACED row's slice). */
+  _g_4abe = 0x4abe;     _g_5ea4 = 0x5ea4;
+
+  /* ---- round `s38_small`: the one callee of the 0x6609c row --------------
+   * 0x6609c calls 0x6a4fc = `_malloc` (CENSUS_symbols_derived.tsv:749).  The
+   * s37 link map carries NO malloc.o (grep -c malloc.o MAP.TXT -> 0), so a
+   * source-level `malloc` reference would make ld pull that archive member and
+   * append its .text after the placed block.  Stating the address here makes
+   * the call displacement the target's own and pulls nothing. */
+  _g_6a4fc = 0x6a4fc;
+
+  /* ---- round `s37_g6`: the `fn_<addr>` STUB-DISPLACEMENT class -----------
+   * MEASURED (probes/s37_g6/stubcalls.py on the s36 image): 128 `call rel32`
+   * sites, 395 differing bytes (of 512 max -- COUNTED, not sites x 4: two
+   * displacements can share high bytes), 24 distinct targets, where the target's own
+   * operand names an address and OUR side landed inside STUBS.O's body block
+   * (0x3510..0x36e4) because `src/stub/stubs.c` defined each `fn_<addr>` as an
+   * empty function.  Those 512 bytes are not missing source: exactly like the
+   * 19 `g_<addr>` symbols above (round s21_bss), the name already states the
+   * target's address, so the faithful form is an ABSOLUTE assignment here and
+   * NO definition in stubs.c.  Re-derive the list:
+   *     grep -o '_fn_[0-9a-f]*' <the link error / obstruction list>
+   *     grep '^void fn_' src/stub/stubs.c   (must print nothing after this)  */
+  _fn_108d0 = 0x108d0;  _fn_16410 = 0x16410;  _fn_1810 = 0x1810;
+  _fn_1add0 = 0x1add0;  _fn_1ce74 = 0x1ce74;  _fn_1d114 = 0x1d114;
+  _fn_1d5c4 = 0x1d5c4;  _fn_1d668 = 0x1d668;  _fn_1d828 = 0x1d828;
+  _fn_1de88 = 0x1de88;  _fn_1ede8 = 0x1ede8;  _fn_2e30 = 0x2e30;
+  _fn_3a10 = 0x3a10;    _fn_49ac0 = 0x49ac0;  _fn_5ecbc = 0x5ecbc;
+  _fn_5f34c = 0x5f34c;  _fn_5f910 = 0x5f910;  _fn_609a0 = 0x609a0;
+  _fn_64694 = 0x64694;  _fn_64814 = 0x64814;  _fn_65084 = 0x65084;
+  _fn_65114 = 0x65114;  _fn_9564 = 0x9564;    _fn_95b4 = 0x95b4;
+  _fn_95f4 = 0x95f4;    _fn_9940 = 0x9940;
+
+  /* ---- round `s41_monst`: the guard-call wrapper family -------------------
+   * 16 unplaced census rows share `push %ebx; mov 0x8(%esp),%ebx; push %ebx;
+   * call 0x9940` (the SAME guard) and then call a handful of helpers whose
+   * bodies are still unwritten.  A source-level reference to any of them would
+   * pull an archive member or drag an unplaced slice into the link, so each is
+   * stated here at the address the target's own operand names.  The literals
+   * (0x33318, 0x2e998, 0x30948, 0x31f78, 0x31168, 0x2ee68, 0x369c8) are
+   * `push imm32` operands in the target, i.e. addresses, and follow the same
+   * rule.  Re-derive: grep -o '_g_[0-9a-f]*' src/g9/g9.c  */
+  _g_98c0 = 0x98c0;     _g_9940 = 0x9940;     _g_9e60 = 0x9e60;     _g_a790 = 0xa790;
+  _g_11b60 = 0x11b60;   _g_fb10 = 0xfb10;     _g_12a70 = 0x12a70;
+  _g_150c0 = 0x150c0;   _g_165f0 = 0x165f0;   _g_169f0 = 0x169f0;
+  _g_16c20 = 0x16c20;   _g_1cd34 = 0x1cd34;   _g_1cd74 = 0x1cd74;
+  _g_1ce24 = 0x1ce24;   _g_30478 = 0x30478;
+  _g_33318 = 0x33318;   _g_2e998 = 0x2e998;   _g_30948 = 0x30948;
+  _g_31f78 = 0x31f78;   _g_31168 = 0x31168;   _g_2ee68 = 0x2ee68;
+  _g_369c8 = 0x369c8;
+
+  /* ---- round `s42_monst3`: the family's LAST THREE wrappers --------------
+   * Same device: the helpers (0x14aa0, 0x9900, 0xa650, 0x31b18, 0x31808,
+   * 0x32f28, 0x32c18) and the three `push imm32` literals (0x315b8, 0x32958,
+   * 0x34898) are addresses the target's own operands state, and their bodies
+   * are still unwritten.  Re-derive: grep -o '_g_[0-9a-f]*' src/g9/g9.c  */
+  _g_14aa0 = 0x14aa0;   _g_9900 = 0x9900;     _g_a650 = 0xa650;
+  _g_31b18 = 0x31b18;   _g_31808 = 0x31808;
+  _g_32f28 = 0x32f28;   _g_32c18 = 0x32c18;
+  _g_315b8 = 0x315b8;   _g_32958 = 0x32958;   _g_34898 = 0x34898;
+
+  /* ---- round `s44_twins`: the callees of eight small rows -----------------
+   * Same device as the blocks above: each address is one the target's own
+   * `call rel32` operand names, and the callee's body is still unwritten -- a
+   * source-level reference would pull an archive member or drag an unplaced
+   * slice into the link.  Re-derive: grep -o '_g_[0-9a-f]*' src/g11/g11.c  */
+  _g_6649c = 0x6649c;   _g_67c3c = 0x67c3c;   _g_6a640 = 0x6a640;
+  _g_5d9b0 = 0x5d9b0;   _g_5de00 = 0x5de00;   _g_5d920 = 0x5d920;
+  _g_94f4 = 0x94f4;     _g_2f60 = 0x2f60;     _g_4b70 = 0x4b70;
+  _g_16c60 = 0x16c60;   _g_1d114 = 0x1d114;
+
+  /* ---- round `s50_loaders`: the "%s.MAP"/"%s.MAO" loader pair -------------
+   * 0x5bbc / 0x5c9a are the two FORMAT STRINGS, and they live in `.text`
+   * (immediately before their own function, inside the preceding row's tail --
+   * measured: `b'%s.MAP\\x00'` at 0x5bbc, `b'%s.MAO\\x00'` at 0x5c9a).  The
+   * target's `push imm32` names them, so they are absolute here; spelling them
+   * as C literals would emit the bytes into another section and the operand
+   * would not be the target's.  0x67bfc (sprintf) and 0x21e0 (header reader)
+   * are callees whose bodies are still unwritten.
+   * Re-derive: grep -o '_g_[0-9a-f]*' src/g14/g14.c  */
+  _g_5bbc = 0x5bbc;     _g_5c9a = 0x5c9a;
+  _g_67bfc = 0x67bfc;   _g_21e0 = 0x21e0;
+
+  /* ---- round `s51_sprand`: the 0x587c row's seven .text strings and its
+   * one unwritten callee ------------------------------------------------ *
+   * 0x582e "%s.WAL", 0x5835 "DATA\\", 0x583b "%sMETEOR.SPB", 0x5848
+   * "%sBAT.SPB", 0x5852 "%sPHANTOM.SPB", 0x5860 "%sLEAF.SPB", 0x586b
+   * "%sSATEL.SPB" -- all seven sit in `.text` inside the PRECEDING row's tail
+   * (byte-verified from the target), so the target's `push imm32` names them
+   * and a C literal would emit the bytes into another section.
+   * 0x1ac0 is `_fio_load` (census row, still unwritten: S3 OPEN), which the
+   * target calls as (handle, name, &field) -> entry count.
+   * Re-derive: grep -o '_g_[0-9a-f]*' src/g14/g14.c | sort -u  */
+  _g_582e = 0x582e;     _g_5835 = 0x5835;   _g_583b = 0x583b;
+  _g_5848 = 0x5848;     _g_5852 = 0x5852;   _g_5860 = 0x5860;
+  _g_586b = 0x586b;     _g_1ac0 = 0x1ac0;
+  /* ---- round `s54_band`: the 0x9xxx mouse/keyboard band -------------------
+   * 0x850b4/0x851b4/0x85234 are the ISR's own state (CENSUS_data.tsv refs:
+   * 0x9254 only), 0x8524c/0x85250 the installed wrapper's handler and code
+   * segment, 0x732a4/0x732a8 the program's argv/argc, 0x9134 the "-nojoystick"
+   * literal that sits in `.text` inside the PRECEDING row's tail.
+   * Re-derive: grep -o '_g_[0-9a-f]*' src/g16/g16.c | sort -u */
+  _g_850b4 = 0x850b4;   _g_851b4 = 0x851b4;   _g_85234 = 0x85234;
+  _g_8524c = 0x8524c;   _g_85250 = 0x85250;
+  _g_732a4 = 0x732a4;   _g_732a8 = 0x732a8;   _g_9134 = 0x9134;
+  _g_6809c = 0x6809c;   _g_680dc = 0x680dc;   _g_680f0 = 0x680f0;
+  /* ---- round `s60_pool`: the VGA surface band ----------------------------
+   * 0x732a0 is the selector the game loads into %es before a framebuffer
+   * move (0x41d0/0x4220/0x614c read it; nothing else in the pool does).
+   * Re-derive: grep -o '_g_[0-9a-f]*' src/g20/g20.c | sort -u */
+  _g_732a0 = 0x732a0;
+  /* ---- round `s65_reloc`: GENERATED TRANSCRIPTION symbols ----------------------------------
+   * Every address the g25 rows resolve through the LINK: `call _g_<addr>`
+   * and `_g_<addr>(,%reg,4)` table reads.  Absolute assignments: they
+   * allocate nothing and claim no byte.  GENERATED -- do not hand-edit.
+   * Re-derive: python3 probes/s65_reloc/mkasmsrc65.py && python3 probes/s65_reloc/addsyms.py --check */
+  _g_0 = 0x0;
+  _g_2 = 0x2;
+  _g_1550 = 0x1550;
+  _g_1570 = 0x1570;
+  _g_1580 = 0x1580;
+  _g_1640 = 0x1640;
+  _g_1670 = 0x1670;
+  _g_1710 = 0x1710;
+  _g_1740 = 0x1740;
+  _g_1810 = 0x1810;
+  _g_18b0 = 0x18b0;
+  _g_1a40 = 0x1a40;
+  _g_1a90 = 0x1a90;
+  /* ---- round s95_tail3: the `"wb"` mode string -------------------------
+   * fio2_2e30 opens its output with `fopen(name, "wb")` and the target pushes
+   * 0x2d60 -- the head of row 0x2d60, whose bytes are the block G64_0001.O.
+   * Ours pushed 0x2b30 because gcc's literal pool sits at fio2_2a30+0x100 in
+   * OUR TU layout; this symbol names the address the target uses, so the
+   * operand stays a REAL relocation computed by ld.  Re-derive:
+   *   python3 tools/gd/coffobj.py relocs <build>/F2_02F0.O   (symbol = fio2_wbmode)
+   *   cmp the 5 B at vaddr 0x2e55 with the target. */
+  _fio2_wbmode = 0x2d60;   /* COFF name: the C identifier carries the leading underscore */
+  _g_2490 = 0x2490;
+  _g_2870 = 0x2870;
+  _g_2cc0 = 0x2cc0;
+  _g_2e30 = 0x2e30;
+  _g_2fc0 = 0x2fc0;
+  _g_3450 = 0x3450;
+  _g_34c0 = 0x34c0;
+  _g_37b0 = 0x37b0;
+  _g_37d0 = 0x37d0;
+  _g_37f0 = 0x37f0;
+  _g_3843 = 0x3843;
+  _g_3890 = 0x3890;
+  _g_3930 = 0x3930;
+  _g_39a0 = 0x39a0;
+  _g_3a10 = 0x3a10;
+  _g_3b10 = 0x3b10;
+  _g_3d60 = 0x3d60;
+  _g_41d0 = 0x41d0;
+  _g_4220 = 0x4220;
+  _g_42a0 = 0x42a0;
+  _g_43e8 = 0x43e8;
+  _g_4438 = 0x4438;
+  _g_44a8 = 0x44a8;
+  _g_4508 = 0x4508;
+  _g_4550 = 0x4550;
+  _g_4630 = 0x4630;
+  _g_4770 = 0x4770;
+  _g_47b0 = 0x47b0;
+  _g_4ad0 = 0x4ad0;
+  _g_4b40 = 0x4b40;
+  _g_4bac = 0x4bac;
+  _g_529c = 0x529c;
+  _g_52fc = 0x52fc;
+  _g_587c = 0x587c;
+  _g_5bcc = 0x5bcc;
+  _g_5cac = 0x5cac;
+  _g_5d6c = 0x5d6c;
+  _g_5e0c = 0x5e0c;
+  _g_5eac = 0x5eac;
+  _g_5efc = 0x5efc;
+  _g_5f1c = 0x5f1c;
+  _g_5f4c = 0x5f4c;
+  _g_5f8c = 0x5f8c;
+  _g_5fbc = 0x5fbc;
+  _g_60dc = 0x60dc;
+  _g_61cc = 0x61cc;
+  _g_6393 = 0x6393;
+  _g_652c = 0x652c;
+  _g_6711 = 0x6711;
+  _g_6781 = 0x6781;
+  _g_6801 = 0x6801;
+  _g_6871 = 0x6871;
+  _g_68b0 = 0x68b0;
+  _g_68b4 = 0x68b4;
+  _g_68b8 = 0x68b8;
+  _g_68c0 = 0x68c0;
+  _g_68c4 = 0x68c4;
+  _g_68cc = 0x68cc;
+  _g_68d0 = 0x68d0;
+  _g_6bb8 = 0x6bb8;
+  _g_905c = 0x905c;
+  _g_9144 = 0x9144;
+  _g_91e4 = 0x91e4;
+  _g_9234 = 0x9234;
+  _g_92d4 = 0x92d4;
+  _g_9474 = 0x9474;
+  _g_9734 = 0x9734;
+  _g_9740 = 0x9740;
+  _g_9920 = 0x9920;
+  _g_9ec0 = 0x9ec0;
+  _g_a070 = 0xa070;
+  _g_a2f0 = 0xa2f0;
+  _g_a6e0 = 0xa6e0;
+  _g_a750 = 0xa750;
+  _g_108d0 = 0x108d0;
+  _g_109a0 = 0x109a0;
+  _g_15240 = 0x15240;
+  _g_15f30 = 0x15f30;
+  _g_16410 = 0x16410;
+  _g_16780 = 0x16780;
+  _g_168b0 = 0x168b0;
+  _g_17bb0 = 0x17bb0;
+  _g_188b0 = 0x188b0;
+  _g_18ef0 = 0x18ef0;
+  _g_19540 = 0x19540;
+  _g_1a450 = 0x1a450;
+  _g_1add0 = 0x1add0;
+  _g_1b430 = 0x1b430;
+  _g_1cd6c = 0x1cd6c;
+  _g_1d3f4 = 0x1d3f4;
+  _g_1f028 = 0x1f028;
+  _g_20168 = 0x20168;
+  _g_20248 = 0x20248;
+  _g_212e8 = 0x212e8;
+  _g_21628 = 0x21628;
+  _g_21998 = 0x21998;
+  _g_22a68 = 0x22a68;
+  _g_22cb8 = 0x22cb8;
+  _g_22ea8 = 0x22ea8;
+  _g_23068 = 0x23068;
+  _g_23c78 = 0x23c78;
+  _g_23ca8 = 0x23ca8;
+  _g_24118 = 0x24118;
+  _g_247f8 = 0x247f8;
+  _g_249a8 = 0x249a8;
+  _g_24f58 = 0x24f58;
+  _g_25038 = 0x25038;
+  _g_25728 = 0x25728;
+  _g_267a8 = 0x267a8;
+  _g_268c8 = 0x268c8;
+  _g_26cb8 = 0x26cb8;
+  _g_27c38 = 0x27c38;
+  _g_2918e = 0x2918e;
+  _g_291ce = 0x291ce;
+  _g_2921b = 0x2921b;
+  _g_29246 = 0x29246;
+  _g_2b3a4 = 0x2b3a4;
+  _g_2b494 = 0x2b494;
+  _g_2b584 = 0x2b584;
+  _g_2b624 = 0x2b624;
+  _g_2bab4 = 0x2bab4;
+  _g_2bcb4 = 0x2bcb4;
+  _g_2bd74 = 0x2bd74;
+  _g_2bf84 = 0x2bf84;
+  _g_2c1d4 = 0x2c1d4;
+  _g_2c2e4 = 0x2c2e4;
+  _g_2c944 = 0x2c944;
+  _g_2c9f4 = 0x2c9f4;
+  _g_2cc04 = 0x2cc04;
+  _g_2cf34 = 0x2cf34;
+  _g_2d394 = 0x2d394;
+  _g_2d434 = 0x2d434;
+  _g_2d9b4 = 0x2d9b4;
+  _g_2dab4 = 0x2dab4;
+  _g_34af8 = 0x34af8;
+  _g_35cc8 = 0x35cc8;
+  _g_3bf0c = 0x3bf0c;   _g_418ac = 0x418ac;
+  _g_3d4cc = 0x3d4cc;   _g_3dcc9 = 0x3dcc9;
+  _g_3e76c = 0x3e76c;
+  _g_4099c = 0x4099c;
+  _g_40a4c = 0x40a4c;
+  _g_4108c = 0x4108c;   _g_4183c = 0x4183c;
+  _g_420d0 = 0x420d0;
+  _g_420e0 = 0x420e0;
+  _g_42660 = 0x42660;
+  _g_4646d = 0x4646d;
+  _g_46471 = 0x46471;
+  _g_46970 = 0x46970;
+  _g_46b10 = 0x46b10;
+  _g_48c20 = 0x48c20;
+  _g_48cdf = 0x48cdf;
+  _g_49840 = 0x49840;
+  _g_49ac0 = 0x49ac0;
+  _g_49dd0 = 0x49dd0;
+  _g_49df0 = 0x49df0;
+  _g_4a6d0 = 0x4a6d0;
+  _g_4b040 = 0x4b040;
+  _g_4b490 = 0x4b490;
+  _g_4b600 = 0x4b600;
+  _g_4b6b0 = 0x4b6b0;
+  _g_4c01c = 0x4c01c;
+  _g_4c02c = 0x4c02c;
+  _g_4c2cc = 0x4c2cc;
+  _g_4ca0c = 0x4ca0c;
+  _g_4ca10 = 0x4ca10;
+  _g_4ca14 = 0x4ca14;
+  _g_4ca18 = 0x4ca18;
+  _g_4debc = 0x4debc;
+  _g_4fccd = 0x4fccd;
+  _g_4fcd1 = 0x4fcd1;
+  _g_4fcd5 = 0x4fcd5;
+  _g_4fcd7 = 0x4fcd7;
+  _g_4fcd8 = 0x4fcd8;
+  _g_4fcdc = 0x4fcdc;
+  _g_4fce0 = 0x4fce0;
+  _g_4fce2 = 0x4fce2;
+  _g_4fce3 = 0x4fce3;
+  _g_4fce7 = 0x4fce7;
+  _g_4fceb = 0x4fceb;
+  _g_4fced = 0x4fced;
+  _g_4fcee = 0x4fcee;
+  _g_4fcf2 = 0x4fcf2;
+  _g_4fcf6 = 0x4fcf6;
+  _g_4fcf8 = 0x4fcf8;
+  _g_4fcf9 = 0x4fcf9;
+  _g_4fcfd = 0x4fcfd;
+  _g_4fd01 = 0x4fd01;
+  _g_4fd03 = 0x4fd03;
+  _g_4fd04 = 0x4fd04;
+  _g_4fd08 = 0x4fd08;
+  _g_4fd0c = 0x4fd0c;
+  _g_4fd0e = 0x4fd0e;
+  _g_4fd0f = 0x4fd0f;
+  _g_4fd13 = 0x4fd13;
+  _g_4fd17 = 0x4fd17;
+  _g_4fd19 = 0x4fd19;
+  _g_4fd1a = 0x4fd1a;
+  _g_4fd1e = 0x4fd1e;
+  _g_4fd22 = 0x4fd22;
+  _g_4fd24 = 0x4fd24;
+  _g_4fd25 = 0x4fd25;
+  _g_4fd29 = 0x4fd29;
+  _g_4fd2d = 0x4fd2d;
+  _g_4fd2f = 0x4fd2f;
+  _g_4fd30 = 0x4fd30;
+  _g_4fd34 = 0x4fd34;
+  _g_4fd38 = 0x4fd38;
+  _g_4fd3a = 0x4fd3a;
+  _g_4fd3b = 0x4fd3b;
+  _g_4fd3f = 0x4fd3f;
+  _g_4fd43 = 0x4fd43;
+  _g_4fd45 = 0x4fd45;
+  _g_4fd46 = 0x4fd46;
+  _g_4fd4a = 0x4fd4a;
+  _g_4fd4e = 0x4fd4e;
+  _g_4fd50 = 0x4fd50;
+  _g_4fd51 = 0x4fd51;
+  _g_4fd55 = 0x4fd55;
+  _g_4fd59 = 0x4fd59;
+  _g_4fd5b = 0x4fd5b;
+  _g_4fd5c = 0x4fd5c;
+  _g_4fd60 = 0x4fd60;
+  _g_4fd64 = 0x4fd64;
+  _g_4fd66 = 0x4fd66;
+  _g_4fd67 = 0x4fd67;
+  _g_4fd6b = 0x4fd6b;
+  _g_4fd6f = 0x4fd6f;
+  _g_4fd71 = 0x4fd71;
+  _g_4fd72 = 0x4fd72;
+  _g_4fd76 = 0x4fd76;
+  _g_4fd7a = 0x4fd7a;
+  _g_4fd7c = 0x4fd7c;
+  _g_4fd7d = 0x4fd7d;
+  _g_4fd81 = 0x4fd81;
+  _g_4fd85 = 0x4fd85;
+  _g_4fd87 = 0x4fd87;
+  _g_4fd88 = 0x4fd88;
+  _g_4fd8c = 0x4fd8c;
+  _g_4fd90 = 0x4fd90;
+  _g_4fd92 = 0x4fd92;
+  _g_4fd93 = 0x4fd93;
+  _g_4fd97 = 0x4fd97;
+  _g_4fd9b = 0x4fd9b;
+  _g_4fd9d = 0x4fd9d;
+  _g_4fd9e = 0x4fd9e;
+  _g_4fda2 = 0x4fda2;
+  _g_4fda6 = 0x4fda6;
+  _g_4fda8 = 0x4fda8;
+  _g_4fda9 = 0x4fda9;
+  _g_4fdad = 0x4fdad;
+  _g_4fdb1 = 0x4fdb1;
+  _g_4fdb3 = 0x4fdb3;
+  _g_4fdb4 = 0x4fdb4;
+  _g_4fdb8 = 0x4fdb8;
+  _g_4fdbc = 0x4fdbc;
+  _g_4fdbe = 0x4fdbe;
+  _g_4fdbf = 0x4fdbf;
+  _g_4fdc3 = 0x4fdc3;
+  _g_4fdc7 = 0x4fdc7;
+  _g_4fdc9 = 0x4fdc9;
+  _g_4fdca = 0x4fdca;
+  _g_4fdce = 0x4fdce;
+  _g_4fdd2 = 0x4fdd2;
+  _g_4fdd4 = 0x4fdd4;
+  _g_4fdd5 = 0x4fdd5;
+  _g_4fdd9 = 0x4fdd9;
+  _g_4fddd = 0x4fddd;
+  _g_4fddf = 0x4fddf;
+  _g_4fde0 = 0x4fde0;
+  _g_4fde4 = 0x4fde4;
+  _g_4fde8 = 0x4fde8;
+  _g_4fdea = 0x4fdea;
+  _g_4fdeb = 0x4fdeb;
+  _g_4fdef = 0x4fdef;
+  _g_4fdf3 = 0x4fdf3;
+  _g_4fdf5 = 0x4fdf5;
+  _g_4fdf6 = 0x4fdf6;
+  _g_4fdfa = 0x4fdfa;
+  _g_4fdfe = 0x4fdfe;
+  _g_4fe00 = 0x4fe00;
+  _g_4fe01 = 0x4fe01;
+  _g_4fe05 = 0x4fe05;
+  _g_4fe09 = 0x4fe09;
+  _g_4fe0b = 0x4fe0b;
+  _g_4fe0c = 0x4fe0c;
+  _g_4fe10 = 0x4fe10;
+  _g_4fe14 = 0x4fe14;
+  _g_4fe16 = 0x4fe16;
+  _g_4fe17 = 0x4fe17;
+  _g_4fe1b = 0x4fe1b;
+  _g_4fe1f = 0x4fe1f;
+  _g_4fe21 = 0x4fe21;
+  _g_4fe22 = 0x4fe22;
+  _g_4fe26 = 0x4fe26;
+  _g_4fe2a = 0x4fe2a;
+  _g_4fe2c = 0x4fe2c;
+  _g_4fe2d = 0x4fe2d;
+  _g_4fe31 = 0x4fe31;
+  _g_4fe35 = 0x4fe35;
+  _g_4fe37 = 0x4fe37;
+  _g_4fe38 = 0x4fe38;
+  _g_4fe3c = 0x4fe3c;
+  _g_4fe40 = 0x4fe40;
+  _g_4fe42 = 0x4fe42;
+  _g_4fe43 = 0x4fe43;
+  _g_4fe47 = 0x4fe47;
+  _g_4fe4b = 0x4fe4b;
+  _g_4fe4d = 0x4fe4d;
+  _g_4fe4e = 0x4fe4e;
+  _g_4fe52 = 0x4fe52;
+  _g_4fe56 = 0x4fe56;
+  _g_4fe58 = 0x4fe58;
+  _g_4fe59 = 0x4fe59;
+  _g_4fe5d = 0x4fe5d;
+  _g_4fe61 = 0x4fe61;
+  _g_4fe63 = 0x4fe63;
+  _g_4fe64 = 0x4fe64;
+  _g_4fe68 = 0x4fe68;
+  _g_4fe6c = 0x4fe6c;
+  _g_4fe6e = 0x4fe6e;
+  _g_4fe6f = 0x4fe6f;
+  _g_4fe73 = 0x4fe73;
+  _g_4fe77 = 0x4fe77;
+  _g_4fe79 = 0x4fe79;
+  _g_4fe7a = 0x4fe7a;
+  _g_4fe7e = 0x4fe7e;
+  _g_4fe82 = 0x4fe82;
+  _g_4fe84 = 0x4fe84;
+  _g_4fe85 = 0x4fe85;
+  _g_4fe89 = 0x4fe89;
+  _g_4fe8d = 0x4fe8d;
+  _g_4fe8f = 0x4fe8f;
+  _g_4fe90 = 0x4fe90;
+  _g_4fe94 = 0x4fe94;
+  _g_4fe98 = 0x4fe98;
+  _g_4fe9a = 0x4fe9a;
+  _g_4fe9b = 0x4fe9b;
+  _g_4fe9f = 0x4fe9f;
+  _g_4fea3 = 0x4fea3;
+  _g_4fea5 = 0x4fea5;
+  _g_4fea6 = 0x4fea6;
+  _g_4feaa = 0x4feaa;
+  _g_4feae = 0x4feae;
+  _g_4feb0 = 0x4feb0;
+  _g_4feb1 = 0x4feb1;
+  _g_4feb5 = 0x4feb5;
+  _g_4feb9 = 0x4feb9;
+  _g_4febb = 0x4febb;
+  _g_4febc = 0x4febc;
+  _g_4fec0 = 0x4fec0;
+  _g_4fec4 = 0x4fec4;
+  _g_4fec6 = 0x4fec6;
+  _g_4fec7 = 0x4fec7;
+  _g_4fecb = 0x4fecb;
+  _g_4fecf = 0x4fecf;
+  _g_4fed1 = 0x4fed1;
+  _g_4fedc = 0x4fedc;
+  _g_516fc = 0x516fc;
+  _g_51fcc = 0x51fcc;
+  _g_522bc = 0x522bc;
+  _g_525c8 = 0x525c8;
+  _g_525d0 = 0x525d0;
+  _g_525d4 = 0x525d4;
+  _g_525dc = 0x525dc;
+  _g_530f5 = 0x530f5;
+  _g_530f9 = 0x530f9;
+  _g_5310c = 0x5310c;
+  _g_53437 = 0x53437;
+  _g_5343b = 0x5343b;
+  _g_534ac = 0x534ac;
+  _g_537ec = 0x537ec;
+  _g_5397c = 0x5397c;
+  _g_53c8b = 0x53c8b;
+  _g_53c8f = 0x53c8f;
+  _g_53c93 = 0x53c93;
+  _g_53c97 = 0x53c97;
+  _g_53c99 = 0x53c99;
+  _g_53c9a = 0x53c9a;
+  _g_53c9e = 0x53c9e;
+  _g_53ca0 = 0x53ca0;
+  _g_53ca4 = 0x53ca4;
+  _g_53ca6 = 0x53ca6;
+  _g_53ca7 = 0x53ca7;
+  _g_53cab = 0x53cab;
+  _g_558fc = 0x558fc;
+  _g_578dc = 0x578dc;
+  _g_57c04 = 0x57c04;
+  _g_57c24 = 0x57c24;
+  _g_57c28 = 0x57c28;
+  _g_57c2c = 0x57c2c;
+  _g_57c30 = 0x57c30;
+  _g_57c38 = 0x57c38;
+  _g_57c3c = 0x57c3c;
+  _g_57c4c = 0x57c4c;
+  _g_58f0f = 0x58f0f;
+  _g_58f13 = 0x58f13;
+  _g_58f17 = 0x58f17;
+  _g_58f28 = 0x58f28;
+  _g_58f30 = 0x58f30;
+  _g_58f34 = 0x58f34;
+  _g_58f3c = 0x58f3c;
+  _g_59960 = 0x59960;
+  _g_59968 = 0x59968;
+  _g_5996c = 0x5996c;
+  _g_59970 = 0x59970;
+  _g_59974 = 0x59974;
+  _g_5997c = 0x5997c;
+  _g_5a79c = 0x5a79c;
+  _g_5a7a0 = 0x5a7a0;
+  _g_5a7a4 = 0x5a7a4;
+  _g_5a7a6 = 0x5a7a6;
+  _g_5a7bc = 0x5a7bc;
+  _g_5b08c = 0x5b08c;
+  _g_5b8dc = 0x5b8dc;
+  _g_5d020 = 0x5d020;
+  _g_5d830 = 0x5d830;
+  _g_5d880 = 0x5d880;
+  _g_5d8e0 = 0x5d8e0;
+  _g_5d940 = 0x5d940;
+  _g_5d950 = 0x5d950;
+  _g_5d990 = 0x5d990;
+  _g_5d9d0 = 0x5d9d0;
+  _g_5d9d4 = 0x5d9d4;
+  _g_5d9e0 = 0x5d9e0;
+  _g_5da90 = 0x5da90;
+  _g_5dab0 = 0x5dab0;
+  _g_5dad0 = 0x5dad0;
+  _g_5daf0 = 0x5daf0;
+  _g_5db00 = 0x5db00;
+  _g_5dbc0 = 0x5dbc0;
+  _g_5dbcc = 0x5dbcc;
+  _g_5dbd0 = 0x5dbd0;
+  _g_5dc64 = 0x5dc64;
+  _g_5dc70 = 0x5dc70;
+  _g_5dd14 = 0x5dd14;
+  _g_5ddd0 = 0x5ddd0;
+  _g_5de40 = 0x5de40;
+  _g_5de50 = 0x5de50;
+  _g_5f4c0 = 0x5f4c0;
+  _g_5fd30 = 0x5fd30;
+  _g_5fe30 = 0x5fe30;
+  _g_601d4 = 0x601d4;
+  _g_601d8 = 0x601d8;
+  _g_601dc = 0x601dc;
+  _g_601e0 = 0x601e0;
+  _g_60200 = 0x60200;
+  _g_603b0 = 0x603b0;
+  _g_606b0 = 0x606b0;
+  _g_60866 = 0x60866;
+  _g_6086a = 0x6086a;
+  _g_6086e = 0x6086e;
+  _g_60872 = 0x60872;
+  _g_60876 = 0x60876;
+  _g_6087a = 0x6087a;
+  _g_60880 = 0x60880;
+  _g_65350 = 0x65350;
+  _g_65354 = 0x65354;
+  _g_65358 = 0x65358;
+  _g_65368 = 0x65368;
+  _g_65438 = 0x65438;
+  _g_65448 = 0x65448;
+  _g_654f8 = 0x654f8;
+  _g_65508 = 0x65508;
+  _g_65598 = 0x65598;
+  _g_65648 = 0x65648;
+  _g_656d8 = 0x656d8;
+  _g_65728 = 0x65728;
+  _g_65820 = 0x65820;
+  _g_659d0 = 0x659d0;
+  _g_65b80 = 0x65b80;
+  _g_65e70 = 0x65e70;
+  _g_65e78 = 0x65e78;
+  _g_65e80 = 0x65e80;
+  _g_6609c = 0x6609c;
+  _g_660ec = 0x660ec;
+  _g_6614c = 0x6614c;
+  _g_66164 = 0x66164;
+  _g_6634c = 0x6634c;
+  _g_667c0 = 0x667c0;
+  _g_67134 = 0x67134;
+  _g_6726c = 0x6726c;
+  _g_672ac = 0x672ac;
+  _g_673d8 = 0x673d8;
+  _g_67484 = 0x67484;
+  _g_674ac = 0x674ac;
+  _g_674b4 = 0x674b4;
+  _g_675a4 = 0x675a4;
+  _g_67604 = 0x67604;
+  _g_67818 = 0x67818;
+  _g_67858 = 0x67858;
+  _g_67c34 = 0x67c34;
+  _g_67c94 = 0x67c94;
+  _g_68104 = 0x68104;
+  _g_6810c = 0x6810c;
+  _g_6813c = 0x6813c;
+  _g_68150 = 0x68150;
+  _g_68264 = 0x68264;
+  _g_683ac = 0x683ac;
+  _g_683d0 = 0x683d0;
+  _g_68590 = 0x68590;
+  _g_68784 = 0x68784;
+  _g_687e4 = 0x687e4;
+  _g_68bb0 = 0x68bb0;
+  _g_692a4 = 0x692a4;
+  _g_69318 = 0x69318;
+  _g_6939c = 0x6939c;
+  _g_693c4 = 0x693c4;
+  _g_6942c = 0x6942c;
+  _g_69b88 = 0x69b88;
+  _g_6a050 = 0x6a050;
+  _g_6a0dc = 0x6a0dc;
+  _g_6a0e4 = 0x6a0e4;
+  _g_6a168 = 0x6a168;
+  _g_6a348 = 0x6a348;
+  _g_6a730 = 0x6a730;
+  _g_7329c = 0x7329c;
+  _g_732ac = 0x732ac;
+  _g_73dec = 0x73dec;
+  _g_85130 = 0x85130;
+  _g_85135 = 0x85135;
+  _g_85136 = 0x85136;
+  _g_85137 = 0x85137;
+  _g_85138 = 0x85138;
+  _g_85139 = 0x85139;
+  _g_8513a = 0x8513a;
+  _g_8513b = 0x8513b;
+  _g_8513c = 0x8513c;
+  _g_8513d = 0x8513d;
+  _g_8513e = 0x8513e;
+  _g_85143 = 0x85143;
+  _g_85146 = 0x85146;
+  _g_85150 = 0x85150;
+  _g_85151 = 0x85151;
+  _g_85153 = 0x85153;
+  _g_8515e = 0x8515e;
+  _g_8516a = 0x8516a;
+  _g_8516c = 0x8516c;
+  _g_8516d = 0x8516d;
+  _g_8517c = 0x8517c;
+  _g_8517f = 0x8517f;
+  _g_85180 = 0x85180;
+  _g_85181 = 0x85181;
+  _g_85184 = 0x85184;
+  _g_851d1 = 0x851d1;
+  _g_851ec = 0x851ec;
+  _g_851fc = 0x851fc;
+  _g_851ff = 0x851ff;
+  _g_85201 = 0x85201;
+  _g_85204 = 0x85204;
+  _g_8528c = 0x8528c;
+  _g_8528e = 0x8528e;
+  _g_85292 = 0x85292;
+  _g_8529c = 0x8529c;
+  _g_8530c = 0x8530c;
+  _g_85310 = 0x85310;
+  _g_85314 = 0x85314;
+  _g_85318 = 0x85318;
+  _g_8531c = 0x8531c;
+  _g_85350 = 0x85350;
+  _g_85354 = 0x85354;
+  _g_85358 = 0x85358;
+  _g_8535c = 0x8535c;
+  _g_8539c = 0x8539c;
+  _g_85464 = 0x85464;
+  _g_859d0 = 0x859d0;
+  _g_859d4 = 0x859d4;
+  _g_859d8 = 0x859d8;
+  _g_859e0 = 0x859e0;
+  _g_85a4c = 0x85a4c;
+  _g_85a50 = 0x85a50;
+  _g_85a54 = 0x85a54;
+  _g_85a58 = 0x85a58;
+  _g_85a5c = 0x85a5c;
+  _g_85a60 = 0x85a60;
+  _g_85a64 = 0x85a64;
+  _g_85a68 = 0x85a68;
+  _g_85a6c = 0x85a6c;
+  _g_85a70 = 0x85a70;
+  _g_85a74 = 0x85a74;
+  _g_85a78 = 0x85a78;
+  _g_85a7c = 0x85a7c;
+  _g_85a80 = 0x85a80;
+  _g_85a94 = 0x85a94;
+  _g_85a98 = 0x85a98;
+  _g_85a9c = 0x85a9c;
+  _g_85aa0 = 0x85aa0;
+  _g_85aa4 = 0x85aa4;
+  _g_85aa8 = 0x85aa8;
+  _g_753c0005 = 0x753c0005;
+  /* ---- round `s67_bssdcl`: GENERATED TRANSCRIPTION symbols (.bss rows) ----------------------------------
+   * Every address the g29 rows resolve through the LINK: `call _g_<addr>`
+   * and `_g_<addr>(,%reg,4)` table reads.  Absolute assignments: they
+   * allocate nothing and claim no byte.  GENERATED -- do not hand-edit.
+   * Re-derive: python3 probes/s65_reloc/mkasmsrc67.py && python3 probes/s67_bssdcl/addsyms67.py --check */
+  _g_5160c = 0x5160c;
+  _g_53fcc = 0x53fcc;
+  _g_58ebc = 0x58ebc;
+  _g_5d058 = 0x5d058;
+  _g_5d05c = 0x5d05c;
+  _g_5d060 = 0x5d060;
+  _g_5d064 = 0x5d064;
+  _g_5d068 = 0x5d068;
+  _g_5d06c = 0x5d06c;
+  _g_5d06e = 0x5d06e;
+  _g_5d072 = 0x5d072;
+  _g_5d076 = 0x5d076;
+  _g_5d07a = 0x5d07a;
+  _g_5d07b = 0x5d07b;
+  _g_5d07f = 0x5d07f;
+  _g_5d083 = 0x5d083;
+  _g_5d085 = 0x5d085;
+  _g_5d089 = 0x5d089;
+  _g_5d08d = 0x5d08d;
+  _g_5d091 = 0x5d091;
+  _g_5d092 = 0x5d092;
+  _g_5d096 = 0x5d096;
+  _g_5d09a = 0x5d09a;
+  _g_5d09e = 0x5d09e;
+  _g_5d0a2 = 0x5d0a2;
+  _g_5d0a6 = 0x5d0a6;
+  _g_5d0a8 = 0x5d0a8;
+  _g_5d0a9 = 0x5d0a9;
+  _g_5d0ad = 0x5d0ad;
+  _g_5d0b1 = 0x5d0b1;
+  _g_5d0b3 = 0x5d0b3;
+  _g_5d0d4 = 0x5d0d4;
+  _g_5de70 = 0x5de70;
+  _g_5de90 = 0x5de90;
+  _g_5df90 = 0x5df90;
+  _g_5dff0 = 0x5dff0;
+  _g_5e040 = 0x5e040;
+  _g_5e0b0 = 0x5e0b0;
+  _g_5e120 = 0x5e120;
+  _g_5e180 = 0x5e180;
+  _g_5e1c4 = 0x5e1c4;
+  _g_5e254 = 0x5e254;
+  _g_5e2e4 = 0x5e2e4;
+  _g_5e368 = 0x5e368;
+  _g_5e698 = 0x5e698;
+  _g_5f550 = 0x5f550;
+  _g_5f920 = 0x5f920;
+  _g_5ffd0 = 0x5ffd0;
+  _g_60080 = 0x60080;
+  _g_609d4 = 0x609d4;
+  _g_610c4 = 0x610c4;
+  _g_614c4 = 0x614c4;
+  _g_63de4 = 0x63de4;
+  _g_64330 = 0x64330;
+  _g_64338 = 0x64338;
+  _g_64384 = 0x64384;
+  _g_6438c = 0x6438c;
+  _g_64394 = 0x64394;
+  _g_643f4 = 0x643f4;
+  _g_647a4 = 0x647a4;
+  _g_647ce = 0x647ce;
+  _g_647d2 = 0x647d2;
+  _g_647d6 = 0x647d6;
+  _g_647da = 0x647da;
+  _g_650e4 = 0x650e4;
+  _g_651fc = 0x651fc;
+  _g_65200 = 0x65200;
+  _g_65208 = 0x65208;
+  _g_65bf0 = 0x65bf0;
+  _g_6616c = 0x6616c;
+  _g_6631c = 0x6631c;
+  _g_67ee0 = 0x67ee0;
+  _g_680b0 = 0x680b0;
+  _g_69ff4 = 0x69ff4;
+  _g_6a0c4 = 0x6a0c4;
+  _g_6a1cc = 0x6a1cc;
+  _g_6a210 = 0x6a210;
+  _g_6a284 = 0x6a284;
+  _g_6a2ac = 0x6a2ac;
+  _g_6a2e0 = 0x6a2e0;
+  _g_6a354 = 0x6a354;
+  _g_6a380 = 0x6a380;
+  _g_6a3ac = 0x6a3ac;
+  _g_6a408 = 0x6a408;
+  _g_6a430 = 0x6a430;
+  _g_6a458 = 0x6a458;
+  _g_6a49c = 0x6a49c;
+  _g_6a4d8 = 0x6a4d8;
+  _g_6a768 = 0x6a768;
+  _g_7492c = 0x7492c;
+  _g_74930 = 0x74930;
+  _g_74934 = 0x74934;
+  _g_74a2c = 0x74a2c;
+  _g_74a30 = 0x74a30;
+  _g_74a34 = 0x74a34;
+  _g_74b2c = 0x74b2c;
+  _g_74b30 = 0x74b30;
+  _g_74b34 = 0x74b34;
+  _g_74c2c = 0x74c2c;
+  _g_74c30 = 0x74c30;
+  _g_74c34 = 0x74c34;
+  _g_74c38 = 0x74c38;
+  _g_74d2c = 0x74d2c;
+  _g_74d30 = 0x74d30;
+  _g_74d34 = 0x74d34;
+  _g_74e2c = 0x74e2c;
+  _g_74e30 = 0x74e30;
+  _g_74e34 = 0x74e34;
+  _g_74e36 = 0x74e36;
+  _g_74f2c = 0x74f2c;
+  _g_74f30 = 0x74f30;
+  _g_74f34 = 0x74f34;
+  _g_74f36 = 0x74f36;
+  _g_7502c = 0x7502c;
+  _g_75030 = 0x75030;
+  _g_75034 = 0x75034;
+  _g_75038 = 0x75038;
+  _g_85278 = 0x85278;
+  _g_85294 = 0x85294;
+  _g_852f0 = 0x852f0;
+  _g_852f4 = 0x852f4;
+  _g_852f8 = 0x852f8;
+  _g_852fc = 0x852fc;
+  _g_85300 = 0x85300;
+  _g_85304 = 0x85304;
+  _g_85308 = 0x85308;
+  _g_85468 = 0x85468;
+  _g_85908 = 0x85908;
+  _g_85988 = 0x85988;
+  _g_8598c = 0x8598c;
+  _g_85990 = 0x85990;
+  _g_85994 = 0x85994;
+  _g_86c14 = 0x86c14;
+  _g_86c18 = 0x86c18;
+  _g_86c1c = 0x86c1c;
+  _g_86c20 = 0x86c20;
+  _g_86c24 = 0x86c24;
+  _g_86c28 = 0x86c28;
+  _g_86c2c = 0x86c2c;
+  _g_86c3c = 0x86c3c;
+  _g_86c40 = 0x86c40;
+  _g_86c48 = 0x86c48;
+  _g_86c4c = 0x86c4c;
+  _g_86c54 = 0x86c54;
+  _g_86c58 = 0x86c58;
+  _g_86c5c = 0x86c5c;
+  _g_86c60 = 0x86c60;
+  _g_86c64 = 0x86c64;
+  _g_86c68 = 0x86c68;
+  _g_86c6c = 0x86c6c;
+  _g_86c70 = 0x86c70;
+  _g_86cbc = 0x86cbc;
+  _g_86cc0 = 0x86cc0;
+  _g_86cc4 = 0x86cc4;
+  _g_86cc8 = 0x86cc8;
+  _g_86ccc = 0x86ccc;
+  _g_86cd0 = 0x86cd0;
+  _g_86cd4 = 0x86cd4;
+  _g_86cd8 = 0x86cd8;
+  _g_86d24 = 0x86d24;
+  _g_86d28 = 0x86d28;
+  _g_86d2c = 0x86d2c;
+  _g_86d30 = 0x86d30;
+  _g_86d34 = 0x86d34;
+  _g_86d38 = 0x86d38;
+  _g_86d3c = 0x86d3c;
+  _g_86d40 = 0x86d40;
+  _g_86d8c = 0x86d8c;
+  _g_86d90 = 0x86d90;
+  _g_86d94 = 0x86d94;
+  _g_86d98 = 0x86d98;
+  _g_86d9c = 0x86d9c;
+  _g_86da0 = 0x86da0;
+  _g_86da4 = 0x86da4;
+  _g_86da8 = 0x86da8;
+  _g_86df4 = 0x86df4;
+  _g_86df8 = 0x86df8;
+  _g_86dfc = 0x86dfc;
+  _g_86e00 = 0x86e00;
+  _g_86e04 = 0x86e04;
+  _g_86e08 = 0x86e08;
+  _g_86e0c = 0x86e0c;
+  _g_86e10 = 0x86e10;
+  _g_86e5c = 0x86e5c;
+  _g_86e60 = 0x86e60;
+  _g_86e64 = 0x86e64;
+  _g_86e68 = 0x86e68;
+  _g_86e6c = 0x86e6c;
+  _g_86e70 = 0x86e70;
+  _g_86e74 = 0x86e74;
+  _g_86e78 = 0x86e78;
+  _g_86ec4 = 0x86ec4;
+  _g_86ec8 = 0x86ec8;
+  _g_86ecc = 0x86ecc;
+  _g_86ed0 = 0x86ed0;
+  _g_86ed4 = 0x86ed4;
+  _g_86ed8 = 0x86ed8;
+  _g_86edc = 0x86edc;
+  _g_86ee0 = 0x86ee0;
+  _g_86f2c = 0x86f2c;
+  _g_86f30 = 0x86f30;
+  _g_86f34 = 0x86f34;
+  _g_86f38 = 0x86f38;
+  _g_86f3c = 0x86f3c;
+  _g_86f40 = 0x86f40;
+  _g_86f44 = 0x86f44;
+  _g_86f48 = 0x86f48;
+  _g_86f94 = 0x86f94;
+  _g_86f98 = 0x86f98;
+  _g_86f9c = 0x86f9c;
+  _g_86fa0 = 0x86fa0;
+  _g_86fa4 = 0x86fa4;
+  _g_86fa8 = 0x86fa8;
+  _g_86fac = 0x86fac;
+  _g_86fb0 = 0x86fb0;
+  _g_86fb4 = 0x86fb4;
+  _g_86fb8 = 0x86fb8;
+  _g_86fbc = 0x86fbc;
+  _g_86fc0 = 0x86fc0;
+  _g_86fc4 = 0x86fc4;
+  _g_86fc8 = 0x86fc8;
+  _g_86fcc = 0x86fcc;
+  _g_86fd0 = 0x86fd0;
+  _g_86fd4 = 0x86fd4;
+  _g_86fd8 = 0x86fd8;
+  _g_86fd9 = 0x86fd9;
+  _g_86fda = 0x86fda;
+  _g_86fdb = 0x86fdb;
+  _g_86fdc = 0x86fdc;
+  _g_86fdd = 0x86fdd;
+  _g_86ff4 = 0x86ff4;
+  _g_86ff8 = 0x86ff8;
+  _g_87014 = 0x87014;
+  _g_87015 = 0x87015;
+  _g_87018 = 0x87018;
+  _g_87019 = 0x87019;
+  _g_8701d = 0x8701d;
+  _g_87020 = 0x87020;
+  _g_8b27a = 0x8b27a;
+  /* ---- round `s68_switchtab`: GENERATED TRANSCRIPTION symbols (.bss rows) ----------------------------------
+   * Every address the g30 rows resolve through the LINK: `call _g_<addr>`
+   * and `_g_<addr>(,%reg,4)` table reads.  Absolute assignments: they
+   * allocate nothing and claim no byte.  GENERATED -- do not hand-edit.
+   * Re-derive: python3 probes/s68_switchtab/mkasmsrc68.py && python3 probes/s68_switchtab/addsyms68.py --check */
+  _g_38d0 = 0x38d0;
+  _g_3a70 = 0x3a70;
+  _g_3aa0 = 0x3aa0;
+  _g_50fc = 0x50fc;
+  _g_614c = 0x614c;
+  _g_626c = 0x626c;
+  _g_64ac = 0x64ac;
+  _g_6aac = 0x6aac;
+  _g_6bcc = 0x6bcc;
+  _g_6dfc = 0x6dfc;
+  _g_702c = 0x702c;
+  _g_7a4c = 0x7a4c;
+  _g_844c = 0x844c;
+  _g_8f2c = 0x8f2c;
+  _g_15254 = 0x15254;
+  _g_157b0 = 0x157b0;
+  _g_15800 = 0x15800;
+  _g_15850 = 0x15850;
+  _g_158a0 = 0x158a0;
+  _g_158f0 = 0x158f0;
+  _g_15940 = 0x15940;
+  _g_15990 = 0x15990;
+  _g_159e0 = 0x159e0;
+  _g_15a30 = 0x15a30;
+  _g_15a80 = 0x15a80;
+  _g_15ad0 = 0x15ad0;
+  _g_15b20 = 0x15b20;
+  _g_15b70 = 0x15b70;
+  _g_15bc0 = 0x15bc0;
+  _g_15c10 = 0x15c10;
+  _g_15ca0 = 0x15ca0;
+  _g_15cf0 = 0x15cf0;
+  _g_15d40 = 0x15d40;
+  _g_15d90 = 0x15d90;
+  _g_15dd0 = 0x15dd0;
+  _g_15e10 = 0x15e10;
+  _g_1b210 = 0x1b210;
+  _g_1c900 = 0x1c900;
+  _g_1d5c4 = 0x1d5c4;
+  _g_1dce8 = 0x1dce8;
+  _g_1dd38 = 0x1dd38;
+  _g_1dd58 = 0x1dd58;
+  _g_1dd88 = 0x1dd88;
+  _g_1ddb8 = 0x1ddb8;
+  _g_1ddf8 = 0x1ddf8;
+  _g_1de18 = 0x1de18;
+  _g_1de7b = 0x1de7b;
+  _g_23e68 = 0x23e68;
+  _g_23e88 = 0x23e88;
+  _g_23ea8 = 0x23ea8;
+  _g_23ec8 = 0x23ec8;
+  _g_23ed8 = 0x23ed8;
+  _g_23ee8 = 0x23ee8;
+  _g_23ef8 = 0x23ef8;
+  _g_23f08 = 0x23f08;
+  _g_23f18 = 0x23f18;
+  _g_23f28 = 0x23f28;
+  _g_23f38 = 0x23f38;
+  _g_23f98 = 0x23f98;
+  _g_23fd8 = 0x23fd8;
+  _g_24018 = 0x24018;
+  _g_24058 = 0x24058;
+  _g_24088 = 0x24088;
+  _g_240b8 = 0x240b8;
+  _g_240eb = 0x240eb;
+  _g_2b110 = 0x2b110;
+  _g_1ce74 = 0x1ce74;
+  _g_29960 = 0x29960;
+  _g_29ad0 = 0x29ad0;
+  _g_2a3c0 = 0x2a3c0;
+  _g_2af50 = 0x2af50;
+  _m2__2A0 = 0x1ce74;
+  _m3__2A0 = 0x29960;
+  _m4__2A0 = 0x29ad0;
+  _m5__2A0 = 0x2a3c0;
+  _m6__2A0 = 0x2af50;
+  _g_2e6f8 = 0x2e6f8;
+  _g_2e8d8 = 0x2e8d8;
+  _g_2ed28 = 0x2ed28;
+  _g_2f058 = 0x2f058;
+  _g_2f298 = 0x2f298;
+  _g_2f578 = 0x2f578;
+  _g_2f858 = 0x2f858;
+  _g_2fae8 = 0x2fae8;
+  _g_2fce8 = 0x2fce8;
+  _g_2ff88 = 0x2ff88;
+  _g_30228 = 0x30228;
+  _g_30378 = 0x30378;
+  _g_30858 = 0x30858;
+  _g_30d58 = 0x30d58;
+  _g_30eb8 = 0x30eb8;
+  _g_31028 = 0x31028;
+  _g_313d8 = 0x313d8;
+  _g_31e48 = 0x31e48;
+  _g_32018 = 0x32018;
+  _g_32158 = 0x32158;
+  _g_32408 = 0x32408;
+  _g_32578 = 0x32578;
+  _g_32768 = 0x32768;
+  _g_33258 = 0x33258;
+  _g_336a8 = 0x336a8;
+  _g_33db8 = 0x33db8;
+  _g_33f28 = 0x33f28;
+  _g_34088 = 0x34088;
+  _g_34328 = 0x34328;
+  _g_34768 = 0x34768;
+  _g_34a98 = 0x34a98;
+  _g_34c68 = 0x34c68;
+  _g_34f18 = 0x34f18;
+  _g_35208 = 0x35208;
+  _g_35588 = 0x35588;
+  _g_35828 = 0x35828;
+  _g_35fe8 = 0x35fe8;
+  _g_36098 = 0x36098;
+  _g_36328 = 0x36328;
+  _g_365c8 = 0x365c8;
+  _g_36878 = 0x36878;
+  _g_36ae8 = 0x36ae8;
+  _g_36d78 = 0x36d78;
+  _g_37ffc = 0x37ffc;
+  _g_38abc = 0x38abc;
+  _g_38fcc = 0x38fcc;
+  _g_394ac = 0x394ac;
+  _g_39a7c = 0x39a7c;
+  _g_39f9c = 0x39f9c;
+  _g_3a50c = 0x3a50c;
+  _g_3acdc = 0x3acdc;
+  _g_3b1ec = 0x3b1ec;
+  _g_3b6ec = 0x3b6ec;
+  _g_3c22c = 0x3c22c;
+  _g_3c73c = 0x3c73c;
+  _g_3ce5c = 0x3ce5c;
+  _g_3dacc = 0x3dacc;
+  _g_3dcdc = 0x3dcdc;
+  _g_3ee5c = 0x3ee5c;
+  _g_3f58c = 0x3f58c;
+  _g_3fd4c = 0x3fd4c;
+  _g_402dc = 0x402dc;
+  _g_423cb = 0x423cb;
+  _g_423cf = 0x423cf;
+  _g_423d1 = 0x423d1;
+  _g_423d5 = 0x423d5;
+  _g_423d7 = 0x423d7;
+  _g_423d8 = 0x423d8;
+  _g_423dc = 0x423dc;
+  _g_423de = 0x423de;
+  _g_423df = 0x423df;
+  _g_423e3 = 0x423e3;
+  _g_423e5 = 0x423e5;
+  _g_423e6 = 0x423e6;
+  _g_423ea = 0x423ea;
+  _g_423eb = 0x423eb;
+  _g_423ef = 0x423ef;
+  _g_423f1 = 0x423f1;
+  _g_423f2 = 0x423f2;
+  _g_423f6 = 0x423f6;
+  _g_423f8 = 0x423f8;
+  _g_423f9 = 0x423f9;
+  _g_423fd = 0x423fd;
+  _g_423ff = 0x423ff;
+  _g_42400 = 0x42400;
+  _g_42404 = 0x42404;
+  _g_42406 = 0x42406;
+  _g_42407 = 0x42407;
+  _g_4240b = 0x4240b;
+  _g_4240d = 0x4240d;
+  _g_4240e = 0x4240e;
+  _g_42412 = 0x42412;
+  _g_42414 = 0x42414;
+  _g_42415 = 0x42415;
+  _g_42419 = 0x42419;
+  _g_4241b = 0x4241b;
+  _g_4241c = 0x4241c;
+  _g_42420 = 0x42420;
+  _g_42422 = 0x42422;
+  _g_42423 = 0x42423;
+  _g_42427 = 0x42427;
+  _g_42429 = 0x42429;
+  _g_4242a = 0x4242a;
+  _g_4242e = 0x4242e;
+  _g_42430 = 0x42430;
+  _g_42431 = 0x42431;
+  _g_42435 = 0x42435;
+  _g_42436 = 0x42436;
+  _g_4243a = 0x4243a;
+  _g_4243c = 0x4243c;
+  _g_4243d = 0x4243d;
+  _g_42441 = 0x42441;
+  _g_42443 = 0x42443;
+  _g_42447 = 0x42447;
+  _g_42449 = 0x42449;
+  _g_4244a = 0x4244a;
+  _g_4244e = 0x4244e;
+  _g_42452 = 0x42452;
+  _g_42454 = 0x42454;
+  _g_42455 = 0x42455;
+  _g_42459 = 0x42459;
+  _g_4245b = 0x4245b;
+  _g_4245f = 0x4245f;
+  _g_42461 = 0x42461;
+  _g_42462 = 0x42462;
+  _g_42466 = 0x42466;
+  _g_42467 = 0x42467;
+  _g_4246b = 0x4246b;
+  _g_4246c = 0x4246c;
+  _g_42470 = 0x42470;
+  _g_42471 = 0x42471;
+  _g_42475 = 0x42475;
+  _g_42477 = 0x42477;
+  _g_42478 = 0x42478;
+  _g_4247c = 0x4247c;
+  _g_4247d = 0x4247d;
+  _g_42481 = 0x42481;
+  _g_42483 = 0x42483;
+  _g_42484 = 0x42484;
+  _g_42488 = 0x42488;
+  _g_4248a = 0x4248a;
+  _g_4248b = 0x4248b;
+  _g_4248f = 0x4248f;
+  _g_42491 = 0x42491;
+  _g_42492 = 0x42492;
+  _g_42496 = 0x42496;
+  _g_42498 = 0x42498;
+  _g_4249c = 0x4249c;
+  _g_4249e = 0x4249e;
+  _g_424a2 = 0x424a2;
+  _g_424a3 = 0x424a3;
+  _g_424a7 = 0x424a7;
+  _g_424a8 = 0x424a8;
+  _g_424ac = 0x424ac;
+  _g_424ae = 0x424ae;
+  _g_424af = 0x424af;
+  _g_424b3 = 0x424b3;
+  _g_424b5 = 0x424b5;
+  _g_424b9 = 0x424b9;
+  _g_424bb = 0x424bb;
+  _g_424bc = 0x424bc;
+  _g_424c0 = 0x424c0;
+  _g_424c1 = 0x424c1;
+  _g_424c5 = 0x424c5;
+  _g_424c9 = 0x424c9;
+  _g_424cd = 0x424cd;
+  _g_424ce = 0x424ce;
+  _g_424d2 = 0x424d2;
+  _g_424d4 = 0x424d4;
+  _g_424d5 = 0x424d5;
+  _g_424d9 = 0x424d9;
+  _g_424db = 0x424db;
+  _g_424dc = 0x424dc;
+  _g_424e0 = 0x424e0;
+  _g_424e2 = 0x424e2;
+  _g_424e6 = 0x424e6;
+  _g_424e7 = 0x424e7;
+  _g_424eb = 0x424eb;
+  _g_424ed = 0x424ed;
+  _g_424f1 = 0x424f1;
+  _g_424f3 = 0x424f3;
+  _g_424f7 = 0x424f7;
+  _g_424f8 = 0x424f8;
+  _g_424fc = 0x424fc;
+  _g_424fe = 0x424fe;
+  _g_42502 = 0x42502;
+  _g_42504 = 0x42504;
+  _g_42508 = 0x42508;
+  _g_4250a = 0x4250a;
+  _g_4250b = 0x4250b;
+  _g_4250f = 0x4250f;
+  _g_42511 = 0x42511;
+  _g_42512 = 0x42512;
+  _g_42516 = 0x42516;
+  _g_42517 = 0x42517;
+  _g_4251b = 0x4251b;
+  _g_4251d = 0x4251d;
+  _g_42521 = 0x42521;
+  _g_42523 = 0x42523;
+  _g_42524 = 0x42524;
+  _g_42528 = 0x42528;
+  _g_4252a = 0x4252a;
+  _g_4252b = 0x4252b;
+  _g_4252f = 0x4252f;
+  _g_42531 = 0x42531;
+  _g_42532 = 0x42532;
+  _g_42536 = 0x42536;
+  _g_4253a = 0x4253a;
+  _g_4253b = 0x4253b;
+  _g_4253f = 0x4253f;
+  _g_42541 = 0x42541;
+  _g_42545 = 0x42545;
+  _g_42547 = 0x42547;
+  _g_4254b = 0x4254b;
+  _g_4254d = 0x4254d;
+  _g_4254e = 0x4254e;
+  _g_42552 = 0x42552;
+  _g_42554 = 0x42554;
+  _g_42558 = 0x42558;
+  _g_4255a = 0x4255a;
+  _g_4255e = 0x4255e;
+  _g_42560 = 0x42560;
+  _g_42564 = 0x42564;
+  _g_42565 = 0x42565;
+  _g_42569 = 0x42569;
+  _g_4256d = 0x4256d;
+  _g_4256f = 0x4256f;
+  _g_42573 = 0x42573;
+  _g_42575 = 0x42575;
+  _g_42576 = 0x42576;
+  _g_4257a = 0x4257a;
+  _g_4257e = 0x4257e;
+  _g_42580 = 0x42580;
+  _g_42584 = 0x42584;
+  _g_42586 = 0x42586;
+  _g_4258a = 0x4258a;
+  _g_4258b = 0x4258b;
+  _g_4258f = 0x4258f;
+  _g_42593 = 0x42593;
+  _g_42595 = 0x42595;
+  _g_42599 = 0x42599;
+  _g_4259b = 0x4259b;
+  _g_4259c = 0x4259c;
+  _g_425a0 = 0x425a0;
+  _g_425a2 = 0x425a2;
+  _g_425a3 = 0x425a3;
+  _g_425a7 = 0x425a7;
+  _g_425ab = 0x425ab;
+  _g_425ad = 0x425ad;
+  _g_425b1 = 0x425b1;
+  _g_425b2 = 0x425b2;
+  _g_425b6 = 0x425b6;
+  _g_425b8 = 0x425b8;
+  _g_425bc = 0x425bc;
+  _g_425be = 0x425be;
+  _g_425c2 = 0x425c2;
+  _g_425c3 = 0x425c3;
+  _g_425c7 = 0x425c7;
+  _g_425cb = 0x425cb;
+  _g_425cd = 0x425cd;
+  _g_425d1 = 0x425d1;
+  _g_425d3 = 0x425d3;
+  _g_425d4 = 0x425d4;
+  _g_425d8 = 0x425d8;
+  _g_425da = 0x425da;
+  _g_425db = 0x425db;
+  _g_425df = 0x425df;
+  _g_425e1 = 0x425e1;
+  _g_425e5 = 0x425e5;
+  _g_425e9 = 0x425e9;
+  _g_425eb = 0x425eb;
+  _g_425ec = 0x425ec;
+  _g_425f0 = 0x425f0;
+  _g_425f2 = 0x425f2;
+  _g_425f6 = 0x425f6;
+  _g_425f8 = 0x425f8;
+  _g_425f9 = 0x425f9;
+  _g_425fd = 0x425fd;
+  _g_425ff = 0x425ff;
+  _g_42600 = 0x42600;
+  _g_42604 = 0x42604;
+  _g_42606 = 0x42606;
+  _g_42607 = 0x42607;
+  _g_4260b = 0x4260b;
+  _g_4260d = 0x4260d;
+  _g_4260e = 0x4260e;
+  _g_42612 = 0x42612;
+  _g_42614 = 0x42614;
+  _g_42618 = 0x42618;
+  _g_4261a = 0x4261a;
+  _g_4261e = 0x4261e;
+  _g_42620 = 0x42620;
+  _g_42624 = 0x42624;
+  _g_42626 = 0x42626;
+  _g_4262a = 0x4262a;
+  _g_4262b = 0x4262b;
+  _g_4262f = 0x4262f;
+  _g_42630 = 0x42630;
+  _g_42634 = 0x42634;
+  _g_42636 = 0x42636;
+  _g_4263a = 0x4263a;
+  _g_4263c = 0x4263c;
+  _g_4263d = 0x4263d;
+  _g_42641 = 0x42641;
+  _g_42642 = 0x42642;
+  _g_42646 = 0x42646;
+  _g_43710 = 0x43710;
+  _g_43770 = 0x43770;
+  _g_437d0 = 0x437d0;
+  _g_43830 = 0x43830;
+  _g_43890 = 0x43890;
+  _g_438f0 = 0x438f0;
+  _g_43950 = 0x43950;
+  _g_439b0 = 0x439b0;
+  _g_43a10 = 0x43a10;
+  _g_43a70 = 0x43a70;
+  _g_43ad0 = 0x43ad0;
+  _g_43b30 = 0x43b30;
+  _g_43bd0 = 0x43bd0;
+  _g_43c60 = 0x43c60;
+  _g_43cf0 = 0x43cf0;
+  _g_43d80 = 0x43d80;
+  _g_43e10 = 0x43e10;
+  _g_43ea0 = 0x43ea0;
+  _g_43f30 = 0x43f30;
+  _g_43f90 = 0x43f90;
+  _g_43ff0 = 0x43ff0;
+  _g_44050 = 0x44050;
+  _g_440b0 = 0x440b0;
+  _g_44110 = 0x44110;
+  _g_44170 = 0x44170;
+  _g_441d0 = 0x441d0;
+  _g_44230 = 0x44230;
+  _g_44290 = 0x44290;
+  _g_442f0 = 0x442f0;
+  _g_44350 = 0x44350;
+  _g_443b0 = 0x443b0;
+  _g_44410 = 0x44410;
+  _g_44470 = 0x44470;
+  _g_44500 = 0x44500;
+  _g_44560 = 0x44560;
+  _g_445c0 = 0x445c0;
+  _g_44620 = 0x44620;
+  _g_44680 = 0x44680;
+  _g_446e0 = 0x446e0;
+  _g_44740 = 0x44740;
+  _g_447a0 = 0x447a0;
+  _g_44800 = 0x44800;
+  _g_44860 = 0x44860;
+  _g_448c0 = 0x448c0;
+  _g_44920 = 0x44920;
+  _g_44980 = 0x44980;
+  _g_449e0 = 0x449e0;
+  _g_44a40 = 0x44a40;
+  _g_44ad0 = 0x44ad0;
+  _g_44b60 = 0x44b60;
+  _g_44bc0 = 0x44bc0;
+  _g_44c20 = 0x44c20;
+  _g_44c80 = 0x44c80;
+  _g_44ce0 = 0x44ce0;
+  _g_44d70 = 0x44d70;
+  _g_44dd0 = 0x44dd0;
+  _g_44e30 = 0x44e30;
+  _g_44ef0 = 0x44ef0;
+  _g_44f50 = 0x44f50;
+  _g_44fb0 = 0x44fb0;
+  _g_45010 = 0x45010;
+  _g_45070 = 0x45070;
+  _g_45100 = 0x45100;
+  _g_45160 = 0x45160;
+  _g_451c0 = 0x451c0;
+  _g_45220 = 0x45220;
+  _g_45280 = 0x45280;
+  _g_452e0 = 0x452e0;
+  _g_45340 = 0x45340;
+  _g_453a0 = 0x453a0;
+  _g_45400 = 0x45400;
+  _g_45460 = 0x45460;
+  _g_454c0 = 0x454c0;
+  _g_45520 = 0x45520;
+  _g_45580 = 0x45580;
+  _g_45610 = 0x45610;
+  _g_45670 = 0x45670;
+  _g_456d0 = 0x456d0;
+  _g_45730 = 0x45730;
+  _g_45790 = 0x45790;
+  _g_457f0 = 0x457f0;
+  _g_45850 = 0x45850;
+  _g_458b0 = 0x458b0;
+  _g_45940 = 0x45940;
+  _g_459a0 = 0x459a0;
+  _g_45a00 = 0x45a00;
+  _g_45a60 = 0x45a60;
+  _g_45ac0 = 0x45ac0;
+  _g_45b20 = 0x45b20;
+  _g_45b80 = 0x45b80;
+  _g_45be0 = 0x45be0;
+  _g_45c40 = 0x45c40;
+  _g_45ca0 = 0x45ca0;
+  _g_45d30 = 0x45d30;
+  _g_45d90 = 0x45d90;
+  _g_45df0 = 0x45df0;
+  _g_45e50 = 0x45e50;
+  _g_45eb0 = 0x45eb0;
+  _g_45f40 = 0x45f40;
+  _g_45fa0 = 0x45fa0;
+  _g_46030 = 0x46030;
+  _g_460c0 = 0x460c0;
+  _g_46120 = 0x46120;
+  _g_46180 = 0x46180;
+  _g_461e0 = 0x461e0;
+  _g_46260 = 0x46260;
+  _g_46490 = 0x46490;
+  _g_46720 = 0x46720;
+  _g_469fc = 0x469fc;
+  _g_46a00 = 0x46a00;
+  _g_46a14 = 0x46a14;
+  _g_46a18 = 0x46a18;
+  _g_46a1c = 0x46a1c;
+  _g_46a20 = 0x46a20;
+  _g_46a24 = 0x46a24;
+  _g_46a25 = 0x46a25;
+  _g_46a29 = 0x46a29;
+  _g_46a2d = 0x46a2d;
+  _g_46a31 = 0x46a31;
+  _g_46a33 = 0x46a33;
+  _g_46a37 = 0x46a37;
+  _g_46a39 = 0x46a39;
+  _g_46a3a = 0x46a3a;
+  _g_46a3e = 0x46a3e;
+  _g_46a51 = 0x46a51;
+  _g_46a55 = 0x46a55;
+  _g_46a57 = 0x46a57;
+  _g_46a5b = 0x46a5b;
+  _g_46a5d = 0x46a5d;
+  _g_46a5e = 0x46a5e;
+  _g_46a62 = 0x46a62;
+  _g_46a66 = 0x46a66;
+  _g_46a6a = 0x46a6a;
+  _g_46a6b = 0x46a6b;
+  _g_46a6f = 0x46a6f;
+  _g_46a71 = 0x46a71;
+  _g_46a72 = 0x46a72;
+  _g_46a76 = 0x46a76;
+  _g_46a7a = 0x46a7a;
+  _g_46a7e = 0x46a7e;
+  _g_46a82 = 0x46a82;
+  _g_46a86 = 0x46a86;
+  _g_46a87 = 0x46a87;
+  _g_46a8b = 0x46a8b;
+  _g_46a8c = 0x46a8c;
+  _g_46a90 = 0x46a90;
+  _g_46a92 = 0x46a92;
+  _g_46a96 = 0x46a96;
+  _g_46a9a = 0x46a9a;
+  _g_46b0c = 0x46b0c;
+  _g_46bc0 = 0x46bc0;
+  _g_46c20 = 0x46c20;
+  _g_46cb0 = 0x46cb0;
+  _g_46d20 = 0x46d20;
+  _g_46db0 = 0x46db0;
+  _g_46e30 = 0x46e30;
+  _g_47910 = 0x47910;
+  _g_47920 = 0x47920;
+  _g_47930 = 0x47930;
+  _g_47940 = 0x47940;
+  _g_47950 = 0x47950;
+  _g_47a20 = 0x47a20;
+  _g_47a40 = 0x47a40;
+  _g_47a60 = 0x47a60;
+  _g_47a80 = 0x47a80;
+  _g_47aa0 = 0x47aa0;
+  _g_486a0 = 0x486a0;
+  _g_486d0 = 0x486d0;
+  _g_48700 = 0x48700;
+  _g_48740 = 0x48740;
+  _g_48780 = 0x48780;
+  _g_491d0 = 0x491d0;
+  _g_49da0 = 0x49da0;
+  _g_49e30 = 0x49e30;
+  _g_4a440 = 0x4a440;
+  _g_4a8f0 = 0x4a8f0;
+  _g_4a9f0 = 0x4a9f0;
+  _g_4b160 = 0x4b160;
+  _g_4b3c0 = 0x4b3c0;
+  _g_4b4d0 = 0x4b4d0;
+  _g_4b9b0 = 0x4b9b0;
+  _g_4ba00 = 0x4ba00;
+  _g_4ba50 = 0x4ba50;
+  _g_4baa0 = 0x4baa0;
+  _g_4baf0 = 0x4baf0;
+  _g_4bb40 = 0x4bb40;
+  _g_4bb90 = 0x4bb90;
+  _g_4bbe0 = 0x4bbe0;
+  _g_4bc30 = 0x4bc30;
+  _g_4bc90 = 0x4bc90;
+  _g_4bca0 = 0x4bca0;
+  _g_4bed0 = 0x4bed0;
+  _g_654a8 = 0x654a8;
+  _g_85149 = 0x85149;
+  _g_8514d = 0x8514d;
+  _g_85165 = 0x85165;
+  _g_8516f = 0x8516f;
+  /* ---- round `s69_resync`: GENERATED TRANSCRIPTION symbols (indirect-call rows) ----------------------------------
+   * Every address the g30 rows resolve through the LINK: `call _g_<addr>`
+   * and `_g_<addr>(,%reg,4)` table reads.  Absolute assignments: they
+   * allocate nothing and claim no byte.  GENERATED -- do not hand-edit.
+   * Re-derive: python3 probes/s69_resync/mkasmsrc69.py && python3 probes/s69_resync/addsyms69.py --check */
+  _g_2faa = 0x2faa;
+  _g_2fae = 0x2fae;
+  _g_2fb2 = 0x2fb2;
+  _g_1d024 = 0x1d024;
+  _g_1d104 = 0x1d104;
+  _g_23df8 = 0x23df8;
+  _g_24358 = 0x24358;
+  _g_49c00 = 0x49c00;
+  _g_4a510 = 0x4a510;
+  _g_8518c = 0x8518c;
+  _g_85360 = 0x85360;
+  _g_853a4 = 0x853a4;
+  _g_853a8 = 0x853a8;
+  _g_859dd = 0x859dd;
+  /* ---- round `s70_dispatch`: GENERATED TRANSCRIPTION symbols (over-merged rows' inner functions) ----------------------------------
+   * Every address the g40 rows resolve through the LINK: `call _g_<addr>`
+   * and `_g_<addr>(,%reg,4)` table reads.  Absolute assignments: they
+   * allocate nothing and claim no byte.  GENERATED -- do not hand-edit.
+   * Re-derive: python3 probes/s70_dispatch/mkasmsrc70.py && python3 probes/s70_dispatch/addsyms70.py --check */
+  _g_163e0 = 0x163e0;
+  _g_3a85c = 0x3a85c;
+  _g_3a86c = 0x3a86c;
+  _g_3a87c = 0x3a87c;
+  _g_3a88c = 0x3a88c;
+  _g_3a89c = 0x3a89c;
+  _g_3a8ac = 0x3a8ac;
+  /* ---- round `s72_dataspan`: GENERATED TRANSCRIPTION symbols (rows that interleave code with data spans) ----------------------------------
+   * Every address the g60 rows resolve through the LINK: `call _g_<addr>`
+   * and `_g_<addr>(,%reg,4)` table reads.  Absolute assignments: they
+   * allocate nothing and claim no byte.  GENERATED -- do not hand-edit.
+   * Re-derive: python3 probes/s72_dataspan/mkasmsrc72.py && python3 probes/s72_dataspan/addsyms72.py --check */
+  _g_31c8 = 0x31c8;
+  _g_1c960 = 0x1c960;
+  _g_1c9b0 = 0x1c9b0;
+  _g_1ca00 = 0x1ca00;
+  _g_1ca50 = 0x1ca50;
+  _g_1caa0 = 0x1caa0;
+  _g_1caf0 = 0x1caf0;
+  _g_1cb30 = 0x1cb30;
+  _g_1cb70 = 0x1cb70;
+  _g_466d0 = 0x466d0;
+  _g_466d9 = 0x466d9;
+  _g_466e2 = 0x466e2;
+  _g_466ea = 0x466ea;
+  _g_466f2 = 0x466f2;
+  _g_466fa = 0x466fa;
+  _g_570001b7 = 0x570001b7;
+  _g_a2400002 = 0xa2400002;
+  /* ---- round `s73_gapfill`: GENERATED TRANSCRIPTION symbols (mid-row gap pieces) ----------------------------------
+   * Every address the g61 gap pieces resolve through the LINK: `call _g_<addr>`
+   * and `_g_<addr>(,%reg,4)` table reads.  Absolute assignments: they
+   * allocate nothing and claim no byte.  GENERATED -- do not hand-edit.
+   * Re-derive: python3 probes/s73_gapfill/mkasmsrc73.py && python3 probes/s73_gapfill/addsyms73.py --check */
+_g_3 = 0x3;
+_g_d = 0xd;
+_g_12 = 0x12;
+_g_2c = 0x2c;
+_g_3a = 0x3a;
+_g_69 = 0x69;
+_g_83 = 0x83;
+_g_a1 = 0xa1;
+_g_41851 = 0x41851;
+_g_57c60 = 0x57c60;
+_g_a0d2d = 0xa0d2d;
+_g_a0d73 = 0xa0d73;
+_g_737773 = 0x737773;
+_g_a0d0a0d = 0xa0d0a0d;
+_g_a732500 = 0xa732500;
+_g_20000a0d = 0x20000a0d;
+_g_20000d0a = 0x20000d0a;
+_g_2020000a = 0x2020000a;
+_g_20202000 = 0x20202000;
+_g_20202020 = 0x20202020;
+_g_2d2d2d2d = 0x2d2d2d2d;
+_g_3d2d000a = 0x3d2d000a;
+_g_3f2f003f = 0x3f2f003f;
+_g_3f91df46 = 0x3f91df46;
+_g_41454c73 = 0x41454c73;
+_g_41485073 = 0x41485073;
+_g_414f4c73 = 0x414f4c73;
+_g_482f0048 = 0x482f0048;
+_g_4954504f = 0x4954504f;
+_g_4c455373 = 0x4c455373;
+_g_4d495547 = 0x4d495547;
+_g_4d574f4c = 0x4d574f4c;
+_g_4f2f004f = 0x4f2f004f;
+_g_50454320 = 0x50454320;
+_g_504c4548 = 0x504c4548;
+_g_52524173 = 0x52524173;
+_g_54414273 = 0x54414273;
+_g_54415373 = 0x54415373;
+_g_54454d73 = 0x54454d73;
+_g_56415373 = 0x56415373;
+_g_594f5673 = 0x594f5673;
+_g_61724220 = 0x61724220;
+_g_64644100 = 0x64644100;
+_g_69282073 = 0x69282073;
+_g_6f685000 = 0x6f685000;
+_g_7325000a = 0x7325000a;
+_g_756f4300 = 0x756f4300;
+_g_b68d000a = 0xb68d000a;
+_g_5e928 = 0x5e928;
+_g_5e938 = 0x5e938;
+_g_5e968 = 0x5e968;
+_g_5e988 = 0x5e988;
+_g_5e9a8 = 0x5e9a8;
+_g_5e9c8 = 0x5e9c8;
+_g_5e9e8 = 0x5e9e8;
+_g_46478 = 0x46478;
+_g_46704 = 0x46704;
+_g_2f538 = 0x2f538;
+  /* ---- round `s74_resid`: GENERATED TRANSCRIPTION symbols (residual blocks) ----------------------------------
+   * Every address the g62 residual blocks resolve through the LINK: `call _g_<addr>`
+   * and `_g_<addr>(,%reg,4)` table reads.  Absolute assignments: they
+   * allocate nothing and claim no byte.  GENERATED -- do not hand-edit.
+   * Re-derive: python3 probes/s73_gapfill/mkasmsrc74.py && python3 probes/s73_gapfill/addsyms74.py --check */
+  _g_c6 = 0xc6;
+  /* ---- round `s86_pool`: the fio2 SCAFFOLD's two symbols, resolved by NAME ---
+   * Two scaffold objects the project has carried since s66 sat ON the target's
+   * item-name string pool: F2_0000.O (48 B @0x423cc) and MAIN.O (20 B
+   * @0x423fc).  They existed only to DEFINE a symbol, so they are replaced by
+   * these two definitions and their 68 B are re-stated as the target's own
+   * bytes (src/g70/g70.c, plan row 0x423cc).  Both right-hand sides are
+   * MEASURED from the target, not chosen:
+   *   `F2POOL` -- the target pushes 0x1571 at ALL FIVE sites where our build
+   *     pushed F2_0000.O's address (0x29b0, 0x2a3e, 0x2b42, 0x2cd5, 0x2f17), and
+   *     0x1571 is the "rb" literal that FIO.O's own `_fio_nop2` (0x1570) already
+   *     reproduces byte-exactly -- so this is an OFFSET on a real symbol, not a
+   *     pinned address.
+   *   `_main` -- crt0's `.data` dword (file 0x73296) reads 0x5d0e0 in the target
+   *     (ours read MAIN.O's address) and 0x5d0e0 is the plan row this link
+   *     already carries as G29_0001.O / `_t_5d0e0`.
+   * Re-derive: python3 probes/s86_pool/refsym86.py --check
+   */
+  F2POOL = _fio_nop2 + 1;
+  _main = _t_5d0e0;
+
+  _g_609c0 = 0x609c0;
+  _g_609d0 = 0x609d0;
+  _g_65134 = 0x65134;
+  _g_65144 = 0x65144;
+  _g_5fe1e = 0x5fe1e;
+  _g_60694 = 0x60694;
+  _g_60699 = 0x60699;
+  _g_601e4 = 0x601e4;
+  _g_667b0 = 0x667b0;
+  _g_85460 = 0x85460;
+  _g_60347 = 0x60347;
+  _g_6035b = 0x6035b;
+  _g_60372 = 0x60372;
+  _g_60391 = 0x60391;
+  _g_6679c = 0x6679c;
+  _g_8512c = 0x8512c;
+  _g_165f0 = 0x165f0;
+  _g_2e0a4 = 0x2e0a4;
+  _g_2f60 = 0x2f60;
+  _g_4c2bc = 0x4c2bc;
+  _g_5a7a7 = 0x5a7a7;
+  _g_5a7ae = 0x5a7ae;
+  _g_5b03c = 0x5b03c;
+  _g_5b049 = 0x5b049;
+  _g_5b056 = 0x5b056;
+  _g_5b064 = 0x5b064;
+  _g_5b071 = 0x5b071;
+  _g_5b07e = 0x5b07e;
+  _g_9900 = 0x9900;
+  _g_3812c = 0x3812c;
+  _g_38b5c = 0x38b5c;
+  _g_3903c = 0x3903c;
+  _g_3953c = 0x3953c;
+  _g_39b3c = 0x39b3c;
+  _g_3a09c = 0x3a09c;
+  _g_3a5bc = 0x3a5bc;
+  _g_3ad7c = 0x3ad7c;
+  _g_3b26c = 0x3b26c;
+  _g_3b76c = 0x3b76c;
+  _g_3c05c = 0x3c05c;
+  _g_3c2ac = 0x3c2ac;
+  _g_3c7dc = 0x3c7dc;
+  _g_3cefc = 0x3cefc;
+  _g_3d53c = 0x3d53c;
+  _g_3db5c = 0x3db5c;
+  _g_3ddcc = 0x3ddcc;
+  _g_3e85c = 0x3e85c;
+  _g_3ef6c = 0x3ef6c;
+  _g_3f63c = 0x3f63c;
+  _g_3fdcc = 0x3fdcc;
+  _g_403dc = 0x403dc;
+  _g_40acc = 0x40acc;
+  _g_5cf04 = 0x5cf04;
+  _g_5cf5c = 0x5cf5c;
+  _g_5cf61 = 0x5cf61;
+  _g_5cf68 = 0x5cf68;
+  _g_5d041 = 0x5d041;
+  _g_5d0b4 = 0x5d0b4;
+  _g_5d0c0 = 0x5d0c0;
+  _g_5d0c9 = 0x5d0c9;
+  _g_2b68c = 0x2b68c;
+  _g_2b699 = 0x2b699;
+  _g_2b6a7 = 0x2b6a7;
+  _g_2cc80 = 0x2cc80;
+  _g_65148 = 0x65148;
+  _g_651f8 = 0x651f8;
+  _g_86fe0 = 0x86fe0;
+  _g_87000 = 0x87000;
+  _g_1b7a0 = 0x1b7a0;
+  _g_65780 = 0x65780;
+  _g_657c0 = 0x657c0;
+  _g_657d0 = 0x657d0;
+  _g_65810 = 0x65810;
+  _g_659c0 = 0x659c0;
+  _g_65b70 = 0x65b70;
+  _g_2b414 = 0x2b414;
+  _g_2b504 = 0x2b504;
+  _g_2b5f4 = 0x2b5f4;
+  _g_2b6c4 = 0x2b6c4;
+  _g_2bb34 = 0x2bb34;
+  _g_2bd24 = 0x2bd24;
+  _g_2be84 = 0x2be84;
+  _g_2c0c4 = 0x2c0c4;
+  _g_2c254 = 0x2c254;
+  _g_2c3e4 = 0x2c3e4;
+  _g_2c994 = 0x2c994;
+  _g_2cb04 = 0x2cb04;
+  _g_2cc94 = 0x2cc94;
+  _g_2cf94 = 0x2cf94;
+  _g_2d3e4 = 0x2d3e4;
+  _g_2d534 = 0x2d534;
+  _g_2da34 = 0x2da34;
+  _g_5e9ec = 0x5e9ec;
+  _g_5eb6a = 0x5eb6a;
+  _g_5eb90 = 0x5eb90;
+  _g_5ebb3 = 0x5ebb3;
+  _g_5ebdc = 0x5ebdc;
+  _g_5ec19 = 0x5ec19;
+  _g_5ec52 = 0x5ec52;
+  _g_5ec93 = 0x5ec93;
+  _g_5f41c = 0x5f41c;
+  _g_5f42c = 0x5f42c;
+  _g_647bf = 0x647bf;
+  _g_647de = 0x647de;
+  _g_647e3 = 0x647e3;
+  _g_647e8 = 0x647e8;
+  _g_647ed = 0x647ed;
+  _g_647f2 = 0x647f2;
+  _g_647f7 = 0x647f7;
+  _g_852a0 = 0x852a0;
+  _g_86c34 = 0x86c34;
+  _g_86c44 = 0x86c44;
+  _g_1ccf4 = 0x1ccf4;
+  _g_1cd04 = 0x1cd04;
+  _g_1cd14 = 0x1cd14;
+  _g_1cd24 = 0x1cd24;
+  _g_4685d = 0x4685d;
+  _g_46863 = 0x46863;
+  _g_4686b = 0x4686b;
+  _g_46870 = 0x46870;
+  _g_46878 = 0x46878;
+  _g_46880 = 0x46880;
+  _g_4695e = 0x4695e;
+  _g_469d9 = 0x469d9;
+  _g_469e0 = 0x469e0;
+  _g_469eb = 0x469eb;
+  _g_469f6 = 0x469f6;
+  _g_46a02 = 0x46a02;
+  _g_46a42 = 0x46a42;
+  _g_46a9c = 0x46a9c;
+  _g_46aa6 = 0x46aa6;
+  _g_46ab9 = 0x46ab9;
+  _g_46ac5 = 0x46ac5;
+  _g_46ad5 = 0x46ad5;
+  _g_46ae2 = 0x46ae2;
+  _g_46af0 = 0x46af0;
+  _g_46afb = 0x46afb;
+  _g_85bf1 = 0x85bf1;
+  _g_2f818 = 0x2f818;
+  _g_2e044 = 0x2e044;
+  _g_29058 = 0x29058;
+  _g_2e064 = 0x2e064;
+  _g_2e124 = 0x2e124;
+  _g_2e134 = 0x2e134;
+  _g_2faa8 = 0x2faa8;
+  _g_2ff48 = 0x2ff48;
+  _g_2f258 = 0x2f258;
+  _g_4186c = 0x4186c;
+  _g_2e024 = 0x2e024;
+  _g_2e0e4 = 0x2e0e4;
+  _g_2fca8 = 0x2fca8;
+  _g_60852 = 0x60852;
+  _g_33828 = 0x33828;
+  _g_5fdfb = 0x5fdfb;
+  _g_417ec = 0x417ec;
+  _g_9254 = 0x9254;
+}
+
+/* Added for hy4-flash-free Batches 1-7 integration */
+_g_5e1b0 = 0x5e1b0;
+_g_5e1c0 = 0x5e1c0;
+
+/* Added for TO/TF/TX batch integration (Wave 18, 172 rows) */
+_g_5ecbc = 0x5ecbc;
+_g_5f34c = 0x5f34c;
+_g_5f910 = 0x5f910;
+_g_609a0 = 0x609a0;
+_g_64694 = 0x64694;
+_g_64814 = 0x64814;
+_g_65084 = 0x65084;
+_g_65114 = 0x65114;
+_g_9564 = 0x9564;
+_g_95b4 = 0x95b4;
+_g_95f4 = 0x95f4;

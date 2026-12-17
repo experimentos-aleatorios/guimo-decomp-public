@@ -1,0 +1,6 @@
+-MD
+-O3
+-Wall
+-fomit-frame-pointer
+-malign-jumps=2
+-fno-inline

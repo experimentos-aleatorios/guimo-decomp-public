@@ -1,0 +1,1 @@
+-fomit-frame-pointer -m486 -malign-functions=4 -malign-loops=2 -malign-jumps=4

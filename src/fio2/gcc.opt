@@ -1,0 +1,4 @@
+-MD
+-O3
+-Wall
+-nostdinc

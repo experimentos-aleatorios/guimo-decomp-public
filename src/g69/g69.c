@@ -1,0 +1,19 @@
+/* src/g69/g69.c -- 0x28c58..0x28e2c (468 B): C++ virtual-method table bank
+ * (117 dwords; continues directly into src/g63/g63_28e2c.c). */
+const unsigned int stubtab_28c58[117] = {
+    0u, 0u, 0u, 0x28be8u, 0u, 0x1ce74u, 0u, 0x1d668u,
+    0u, 0x1d828u, 0u, 0x27cc8u, 0u, 0x1ede8u, 0u, 0u,
+    0u, 0x27a28u, 0u, 0x1ce74u, 0u, 0x1d668u, 0u, 0x1d828u,
+    0u, 0x26d48u, 0u, 0x277e8u, 0u, 0u, 0u, 0x26c68u,
+    0u, 0x1ce74u, 0u, 0x1d668u, 0u, 0x1d828u, 0u, 0x1de88u,
+    0u, 0x26a38u, 0u, 0u, 0u, 0x26858u, 0u, 0x1ce74u,
+    0u, 0x1d668u, 0u, 0x1d828u, 0u, 0x1de88u, 0u, 0x1ede8u,
+    0u, 0u, 0u, 0x257d8u, 0u, 0x1ce74u, 0u, 0x1d668u,
+    0u, 0x1d828u, 0u, 0x25968u, 0u, 0x1ede8u, 0u, 0u,
+    0u, 0x256b8u, 0u, 0x1ce74u, 0u, 0x1d668u, 0u, 0x1d828u,
+    0u, 0x250f8u, 0u, 0x1ede8u, 0u, 0u, 0u, 0x24fe8u,
+    0u, 0x1ce74u, 0u, 0x1d668u, 0u, 0x1d828u, 0u, 0x1de88u,
+    0u, 0x1ede8u, 0u, 0u, 0u, 0x24a98u, 0u, 0x1ce74u,
+    0u, 0x1d668u, 0u, 0x1d828u, 0u, 0x1de88u, 0u, 0x1ede8u,
+    0u, 0u, 0u, 0x244d8u, 0u,
+};

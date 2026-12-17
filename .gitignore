@@ -1,0 +1,14 @@
+# Build outputs & downloaded toolchain
+build/out/
+toolchain/
+game/
+*.exe
+*.EXE
+*.o
+*.O
+*.a
+*.A
+*.d
+*.log
+*.LOG
+__pycache__/

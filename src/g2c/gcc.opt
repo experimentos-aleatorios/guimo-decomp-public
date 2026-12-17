@@ -1,0 +1,4 @@
+-MD
+-O3
+-Wall
+-fno-omit-frame-pointer -malign-functions=4 -malign-loops=2 -malign-jumps=4

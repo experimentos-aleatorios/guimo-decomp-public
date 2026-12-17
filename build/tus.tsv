@@ -1,0 +1,503 @@
+# src	obj	opt	flg
+src/libwrite/write.c	G_02	src/libwrite/gcc.opt	src/libwrite/flags.opt
+src/pre/pre.c	PRE	src/pre/gcc.opt	
+src/stub/libcommons.c	COMMONS		
+src/g2b/g2b.c	G2B	src/g2b/gcc.opt	src/g2b/flags.opt
+src/g2c/g2c.c	G2C	src/g2c/gcc.opt	src/g2c/flags.opt
+src/g2e/g2e.c	G2E	src/g2e/gcc.opt	src/g2e/flags.opt
+src/g4/g4.c	G4	src/g4/gcc.opt	
+src/g5/g5.c	G5	src/g5/gcc.opt	src/g5/flags.opt
+src/g6/g6.c	G6	src/g6/gcc.opt	
+src/g7/g7.c	G7	src/g7/gcc.opt	
+src/g9/g9.c	G9	src/g9/gcc.opt	
+src/g10/g10.c	G10	src/g10/gcc.opt	
+src/g11/g11.c	G11	src/g11/gcc.opt	
+src/g12/g12.c	G12	src/g12/gcc.opt	
+src/g13/g13.c	G13	src/g13/gcc.opt	
+src/g14/g14.c	G14	src/g14/gcc.opt	src/g14/flags.opt
+src/g16/g16.c	G16	src/g16/gcc.opt	
+src/g17/g17.c	G17	src/g17/gcc.opt	src/to/flags_mj2.opt
+src/g18/g18.c	G18	src/g18/gcc.opt	
+src/g19/g19_a6e0.c	G19_A6E0	src/g25/gcc.opt	
+src/g19/g19_5df90.c	G19_5DF9	src/g25/gcc.opt	
+src/g19/g19_5dff0.c	G19_5DFF	src/g25/gcc.opt	src/to/flags_mj2.opt
+src/g19/g19_5e120.c	G19_5E12	src/g25/gcc.opt	src/g19/flags_5e120.opt
+src/g21/g21_9564.c	G21_9564	src/g25/gcc.opt	
+src/g21/g21_656d8.c	G21_656D	src/g25/gcc.opt	src/g21/flags_656d8.opt
+src/g20/g20.c	G20	src/g20/gcc.opt	
+src/g22/g22.c	G22	src/g22/gcc.opt	src/g22/flags.opt
+src/g23/g23.c	G23	src/g23/gcc.opt	src/g23/flags.opt
+src/g24/g24.c	G24	src/g24/gcc.opt	src/g24/flags_sem.opt
+src/g24/g24_29ad0.c	G24_29AD	src/g24/gcc.opt	src/g24/flags_29ad0.opt
+src/g25/g25.c	G25	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g25_1add0.cpp	G25_1ADD	src/g25/gcc.opt	src/g25/flags_3bf0c.opt
+src/g25/g25blit37.c	G37	src/g25/gcc.opt	src/g25/flags_min.opt
+src/g25/g25min.c	GM1	src/g25/gcc.opt	src/g25/flags_min.opt
+src/g25/g25ctor.c	G25C	src/g25/gcc.opt	src/g25/flags_min.opt
+src/g25/g25wheel.c	G25W	src/g25/gcc.opt	src/g25/flags_min.opt
+src/g25/g25steer.c	G25S	src/g25/gcc.opt	src/g25/flags_min.opt
+src/g25/g25disp.c	G25D	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g25menu.c	G25M	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g28load.c	G28L	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g28argv.c	G28A	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g26.c	G26	src/g25/gcc.opt	
+src/g25/g26_32948.cpp	G26_3294	src/g25/gcc.opt	src/g25/flags_3bf0c.opt
+src/g25/g26_249a8.cpp	G26_249A	src/g25/gcc.opt	src/g25/flags_3bf0c.opt
+src/g25/g26_39b3c.cpp	G26_39B3	src/g25/gcc.opt	src/g25/flags_3bf0c.opt
+src/g25/g26_2cf94.cpp	G26_2CF9	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g26_33818.cpp	G26_3381	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g26_2e998.cpp	G26_2E99	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g26_33318.cpp	G26_3331	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g26_30478.cpp	G26_3047	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g26_30928.cpp	G26_3092	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g26_250f8.cpp	G26_250F	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g26_230f8.cpp	G26_230F	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g26_23ca8.cpp	G26_23CA	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g26_28f40_tbl.c	G26_28FT	src/g25/gcc.opt	src/g25/flags_3bf0c.opt
+src/g25/g26_28f40.c	G26_28F4	src/g25/gcc.opt	src/g25/flags_3bf0c.opt
+src/g25/g27.c	G27	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g27_3b26c.cpp	G27_3B26	src/g25/gcc.opt	src/g25/flags_3bf0c.opt
+src/g25/g27_3cefc.cpp	G27_3CEF	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g27_3fdcc.cpp	G27_3FDC	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g27_3d53c.cpp	G27_3D53	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g27_40acc.cpp	G27_40AC	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g27_403dc.cpp	G27_403D	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g27_3e85c.cpp	G27_3E85	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g27_3f63c.cpp	G27_3F63	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g27_3ee5c.cpp	G27_3EE5	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g27_3dcdc.cpp	G27_3DCD	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g25/g27_3bf0c.c	G27_3BF0	src/g25/gcc.opt	src/g25/flags_3bf0c.opt
+src/g25/g27ctor.c	G27C	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g27load.c	G27D	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g27dest.c	G27E	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g28.c	G28	src/g25/gcc.opt	
+src/g25/g28ctor.c	G28C	src/g25/gcc.opt	src/g25/flags_o1.opt
+src/g29/g29.c	G29	src/g25/gcc.opt	src/g29/flags_g29_o2.opt
+src/g30/g30.c	G30	src/g25/gcc.opt	
+src/g31/g31.c	G31	src/g25/gcc.opt	src/g31/flags_g31_o1.opt
+src/g31/g31.c	G3O	src/g25/gcc.opt	
+src/g40/g40.c	G40	src/g25/gcc.opt	
+src/g50/g50.c	G50	src/g25/gcc.opt	
+src/g50/g50_36be8.cpp	G50_36BE	src/g25/gcc.opt	src/g50/flags_36be8.opt
+src/g60/g60.c	G60	src/g25/gcc.opt	
+src/g60/g60sps.c	G60S	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g61/g61.c	G61	src/g25/gcc.opt	
+src/g61/g61_4c02c.c	G61_4C02	src/g25/gcc.opt	
+src/g61/g61_606b0.c	G61_606B	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g61/g61_522bc.c	G61_522B	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g61/g61dma.cpp	G6M	src/g61/flags_dma.opt	
+src/g61/g61ctor.c	G61C	src/g25/gcc.opt	src/g25/flags_min.opt
+src/g61/g61blit.c	G61D	src/g25/gcc.opt	
+src/g61/g61str.c	G61E	src/g25/gcc.opt	
+src/g62/g62_2b1a0.cpp	G62_2B1A	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g62/g62_2b280.cpp	G62_2B28	src/g25/gcc.opt	src/g25/flags_2cf94.opt
+src/g61/g61_57abc.c	G61_57AB	src/g25/gcc.opt	
+src/g62/g62.c	G62	src/g25/gcc.opt	
+src/g62/g62_36d78.cpp	G62_36D7	src/g25/gcc.opt	
+src/g25/g28_5fd30.c	G28_5FD3	src/g25/gcc.opt	
+src/g31/g31_5f920.c	G31_5F92	src/g25/gcc.opt	
+src/g25/g28_603b0.c	G28_603B	src/g25/gcc.opt	
+src/g31/g31_49e30.cpp	G31_49E3	src/g25/gcc.opt	
+src/g25/g26_2c3e4.cpp	G26_2C3E	src/g25/gcc.opt	
+src/g25/g26_2d534.cpp	G26_2D53	src/g25/gcc.opt	
+src/g30/g30_4b6b0.c	G30_4B6B	src/g25/gcc.opt	
+src/g25/g25_15f30.cpp	G25_15F3	src/g25/gcc.opt	
+src/g25/g25_188b0.cpp	G25_188B	src/g25/gcc.opt	
+src/g25/g25_18ef0.cpp	G25_18EF	src/g25/gcc.opt	
+src/g25/g25_1a450.c	G25_1A45	src/g25/gcc.opt	
+src/g25/g27_3b76c.cpp	G27_3B76	src/g25/gcc.opt	
+src/g25/g27_48c20.cpp	G27_48C2	src/g25/gcc.opt	
+src/g25/g27_4a9f0.cpp	G27_4A9F	src/g25/gcc.opt	
+src/g25/g27_516fc.cpp	G27_516F	src/g25/gcc.opt	
+src/g25/g28_5a7bc.c	G28_5A7B	src/g25/gcc.opt	
+src/g25/g28_5b08c.c	G28_5B08	src/g25/gcc.opt	
+src/g40/g40_2b384.cpp	G40_2B38	src/g25/gcc.opt	
+src/g63/g63.c	G63	src/g25/gcc.opt	
+src/g64/g64.c	G64	src/g25/gcc.opt	
+src/g65/g65.c	G65	src/g25/gcc.opt	
+src/g66/g66.c	G66	src/g25/gcc.opt	src/g66/flags_setmode.opt
+src/g67/g67.c	G67	src/g25/gcc.opt	
+src/g68/g68.c	G68	src/g25/gcc.opt	
+src/g69/g69.c	G69	src/g25/gcc.opt	
+src/g70/g70.c	G70	src/g25/gcc.opt	
+src/g71/g71.c	G71	src/g25/gcc.opt	
+src/g72/g72.c	G72	src/g25/gcc.opt	
+src/g73/g73.c	G73	src/g25/gcc.opt	
+src/g74/g74.c	G74	src/g25/gcc.opt	
+src/g75/g75.c	G75	src/g25/gcc.opt	
+src/gtext/gtx_30468.c	GTX_3046	src/g25/gcc.opt	
+src/gtext/gtx_4b3b0.c	GTX_4B3B	src/g25/gcc.opt	
+src/gtext/gtx_5993c.c	GTX_5993	src/g25/gcc.opt	
+src/gtext/gtx_5a79c.c	GTX_5A79	src/g25/gcc.opt	
+src/gtext/gtx_5b03c.c	GTX_5B03	src/g25/gcc.opt	
+src/gtext/gtx_5d9d0.c	GTX_5D9D	src/g25/gcc.opt	
+src/gtext/gtx_5e688.c	GTX_5E68	src/g25/gcc.opt	
+src/gtext/gtx_64384.c	GTX_6438	src/g25/gcc.opt	
+src/gdata/gdata.c	GDATA	src/gdata/gcc.opt	
+src/gdata/gdata2.c	GDATA2	src/gdata/gcc.opt	
+src/gdata/gdata_tail.c	GDATA3	src/gdata/gcc.opt	
+src/g25/g25spr702c.c	G7X	src/g25/gcc.opt	src/g25/flags_min.opt
+src/g25/g25spr844c.c	G8X	src/g25/gcc.opt	src/g25/flags_min.opt
+src/g25/g25spr7a4c.c	G7W	src/g25/gcc.opt	src/g25/flags_min.opt
+src/g25/g25_1b700.c	G25_1B70	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g25_19540.c	G25_1954	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g25_11b60.cpp	G25_11B6	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g30/g30_15240.cpp	G30_1524	src/g25/gcc.opt	
+src/g25/g25_17bb0.cpp	G25_17BB	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g25_12a70.cpp	G25_12A7	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g60/g60_29960.c	G60_2996	src/g25/gcc.opt	
+src/g61/g61_5397c.cpp	G61_5397	src/g25/gcc.opt	
+src/g62/g62_3510.cpp	G62_3510	src/g25/gcc.opt	src/g62/flags_3510.opt
+src/g25/g27_525dc.c	G27_525D	src/g25/gcc.opt	
+src/g29/g29_5d0e0.c	G29_5D0E	src/g25/gcc.opt	src/g29/flags_5d0e0.opt
+src/g29/g29_609d4.c	G29_609D	src/g25/gcc.opt	
+src/g61/g61_3952c.c	G61_3952	src/g25/gcc.opt	
+src/g61/g61_4111c.cpp	G61_4111	src/g25/gcc.opt	
+src/g25/g25_14aa0.cpp	G25_14AA	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g31/g31_5f550.c	G31_5F55	src/g25/gcc.opt	
+src/g61/g61_3c7dc.cpp	G61_3C7D	src/g25/gcc.opt	
+src/g40/g40_2b6c4.cpp	G40_2B6C	src/g25/gcc.opt	
+src/g61/g61_04bb0.c	G61_04BB	src/g25/gcc.opt	src/g61/flags_04bb0.opt
+src/g40/g40_2cc94.cpp	G40_2CC9	src/g25/gcc.opt	
+src/g61/g61_65208.cpp	G61_6520	src/g25/gcc.opt	src/g61/flags_65208.opt
+src/g25/g28_65bf0.c	G28_65BF	src/g25/gcc.opt	src/g25/flags_65bf0.opt
+src/g61/g61_3a57c.cpp	G61_3A57	src/g25/gcc.opt	
+src/g61/g61_420d0.c	G61_420D	src/g25/gcc.opt	
+src/g60/g60_1c900.c	G60_1C90	src/g25/gcc.opt	
+src/g60/g60_1ccf4.c	G60_1CCF	src/g25/gcc.opt	
+src/g40/g40_26d48.cpp	G40_26D4	src/g25/gcc.opt	
+src/g24/g24_2a3c0.cpp	G24_2A3C	src/g24/gcc.opt	src/g24/flags_sem.opt
+src/g25/g26_2dab4.cpp	G26_2DAB	src/g25/gcc.opt	src/g25/flags_2dab4.opt
+src/g29/g29_5ecbc.c	G29_5ECB	src/g25/gcc.opt	src/g29/flags_sem.opt
+src/g29/g29_64814.cpp	G29_6481	src/g25/gcc.opt	src/g29/flags_sem.opt
+src/g24/g24_133e0.cpp	G24_133E	src/g24/gcc.opt	src/g24/flags_sem.opt
+src/g25/g25_16c60.c	G25_16C6	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g26_25968.cpp	G26_2596	src/g25/gcc.opt	
+src/g25/g28_58f3c.c	G28_58F3	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g28_5997c.c	G28_5997	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g28_57c4c.c	G28_57C4	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g25_109a0.cpp	G25_109A	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g61/g61_53fcc.cpp	G61_53FC	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g61/g61_4c6dc.c	G61_4C6D	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g25/g28_558fc.c	G28_558F	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g30/g30_42660.cpp	G30_4266	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g30/g30_1d5c4.cpp	G30_1D5C	src/g25/gcc.opt	
+src/g30/g30_1d668.cpp	G30_1D66	src/g25/gcc.opt	
+src/g30/g30_46b10.cpp	G30_46B1	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g61/g61_4debc.c	G61_4DEB	src/g25/gcc.opt	src/g25/flags_sem.opt
+src/g61/g61_5b8dc.cpp	G61_5B8D	src/g25/gcc.opt	
+src/g61/g61_5cae0.cpp	G61_5CAE	src/g25/gcc.opt	
+src/g61/g61_5e698.cpp	G61_5E69	src/g25/gcc.opt	
+src/g61/g61_5e9ec.cpp	G61_5E9E	src/g25/gcc.opt	
+src/g25/g25_50fc.c	G25_50FC	src/g25/gcc.opt	src/g25/flags_50fc.opt
+src/g24/g24_3d60.c	G24_3D60	src/g24/gcc.opt	src/g24/flags_3d60.opt
+src/g61/g61_52fc.cpp	G61_52FC	src/g25/gcc.opt	src/g61/flags_52fc.opt
+src/g24/g24_fb10.cpp	G24_FB10	src/g24/gcc.opt	src/g24/flags_sem.opt
+src/g25/g27_491d0.cpp	G27_491D	src/g25/gcc.opt	
+src/g29/g29_614c4.c	G29_614C	src/g25/gcc.opt	src/g29/flags_sem.opt
+src/g24/g24_a790.cpp	G24_A790	src/g24/gcc.opt	src/g24/flags_sem.opt
+src/g64/g64_610c4.c	G64_610C	src/g25/gcc.opt	
+src/g64/g64_177e0.cpp	G64_177E	src/g25/gcc.opt	
+src/g64/g64_5310c.cpp	G64_5310	src/g25/gcc.opt	
+src/g64/g64_a2f0.c	G64_A2F0	src/g25/gcc.opt	
+src/g64/g64_534ac.cpp	G64_534A	src/g25/gcc.opt	
+src/g64/g64_5e368.cpp	G64_5E36	src/g25/gcc.opt	src/g64/flags_5e368.opt
+src/g64/g64_244d8.cpp	G64_244D	src/g25/gcc.opt	
+src/g64/g64_23df8.cpp	G64_23DF	src/g25/gcc.opt	
+src/g64/g64_35cc8.c	G64_35CC	src/g25/gcc.opt	
+src/g64/g64_34448.c	G64_3444	src/g25/gcc.opt	
+src/g64/g64_35278.cpp	G64_3527	src/g25/gcc.opt	
+src/g64/g64_420e0.cpp	G64_420E	src/g25/gcc.opt	
+src/g64/g64_1d114.cpp	G64_1D11	src/g25/gcc.opt	
+src/g64/g64_a070.c	G64_A070	src/g25/gcc.opt	
+src/g64/g64_51fcc.c	G64_51FC	src/g25/gcc.opt	
+src/g64/g64_47b0.cpp	G64_47B0	src/g25/gcc.opt	src/g64/flags_47b0.opt
+src/g64/g64_1af90.cpp	G64_1AF9	src/g25/gcc.opt	
+src/g64/g64_34f78.cpp	G64_34F7	src/g25/gcc.opt	
+src/g64/g64_31158.c	G64_3115	src/g25/gcc.opt	
+src/g64/g64_4b160.cpp	G64_4B16	src/g25/gcc.opt	
+src/g64/g64_46720.cpp	G64_4672	src/g25/gcc.opt	
+src/g64/g64_277e8.cpp	G64_277E	src/g25/gcc.opt	
+src/g64/g64_35a98.c	G64_35A9	src/g25/gcc.opt	
+src/g64/g64_26a38.cpp	G64_26A3	src/g25/gcc.opt	
+src/g64/g64_4a6d0.cpp	G64_4A6D	src/g25/gcc.opt	
+src/g64/g64_65e80.c	G64_65E8	src/g25/gcc.opt	src/g64/flags_5e368.opt
+src/g64/g64_358a8.c	G64_358A	src/g25/gcc.opt	
+src/g64/g64_2f348.cpp	G64_2F34	src/g25/gcc.opt	
+src/g64/g64_27a28.cpp	G64_27A2	src/g25/gcc.opt	
+src/g64/g64_2f638.cpp	G64_2F63	src/g25/gcc.opt	
+src/g64/g64_1d3f4.cpp	G64_1D3F	src/g25/gcc.opt	
+src/g64/g64_2ee68.cpp	G64_2EE6	src/g25/gcc.opt	
+src/g64/g64_6649c.c	G64_6649	src/g25/gcc.opt	src/g64/flags_6649c.opt
+src/g64/g64_4a510.cpp	G64_4A51	src/g25/gcc.opt	
+src/g64/g64_1ce74.cpp	G64_1CE7	src/g25/gcc.opt	
+src/g64/g64_216b8.cpp	G64_216B	src/g25/gcc.opt	
+src/g64/g64_165f0.c	G64_165F	src/g25/gcc.opt	
+src/g64/g64_22b08.cpp	G64_22B0	src/g25/gcc.opt	
+src/g64/g64_257d8.cpp	G64_257D	src/g25/gcc.opt	
+src/g64/g64_2f918.cpp	G64_F918	src/g25/gcc.opt	
+src/g64/g64_2fdb8.cpp	G64_2FDB	src/g25/gcc.opt	
+src/g64/g64_9740.cpp	G64_9740	src/g25/gcc.opt	
+src/g64/g64_150c0.c	G64_150C	src/g25/gcc.opt	
+src/g64/g64_24358.cpp	G64_2435	src/g25/gcc.opt	
+src/g64/g64_5f34c.c	G64_5F34	src/g25/gcc.opt	src/g64/flags_5f34c.opt
+src/g64/g64_21388.cpp	G64_2138	src/g25/gcc.opt	
+src/g64/g64_23b08.cpp	G64_23B0	src/g25/gcc.opt	
+src/g64/g64_2bb34.cpp	G64_2BB3	src/g25/gcc.opt	
+src/g64/g64_2f0f8.cpp	G64_2F0F	src/g25/gcc.opt	
+src/g64/g64_5dc70.cpp	G64_5DC7	src/g25/gcc.opt	
+src/g64/g64_3db5c.cpp	G64_3DB5	src/g25/gcc.opt	
+src/g64/g64_6634c.c	G64_6634	src/g25/gcc.opt	src/g64/flags_6649c.opt
+src/g64/g64_4630.cpp	G64_4630	src/g25/gcc.opt	src/g64/flags_47b0.opt
+src/g64/g64_168b0.c	G64_168B	src/g25/gcc.opt	
+src/g64/g64_20008.cpp	G64_2000	src/g25/gcc.opt	
+src/g64/g64_2bf84.cpp	G64_2BF8	src/g25/gcc.opt	
+src/g64/g64_49ac0.cpp	G64_49AC	src/g25/gcc.opt	
+src/g64/g64_49c00.cpp	G64_49C0	src/g25/gcc.opt	
+src/g64/g64_3c30.c	G64_3C30	src/g25/gcc.opt	src/g64/flags_47b0.opt
+src/g64/g64_16780.c	G64_1678	src/g25/gcc.opt	
+src/g64/g64_2fb78.cpp	G64_2FB7	src/g25/gcc.opt	
+src/g64/g64_4b4d0.cpp	G64_4B4D	src/g25/gcc.opt	
+src/g64/g64_3b10.cpp	G64_3B10	src/g25/gcc.opt	src/g64/flags_47b0.opt
+src/g64/g64_4b040.cpp	G64_4B04	src/g25/gcc.opt	
+src/g64/g64_60880.c	G64_6088	src/g25/gcc.opt	
+src/g64/g64_22f48.cpp	G64_22F4	src/g25/gcc.opt	
+src/g64/g64_2c2e4.cpp	G64_2C2E	src/g25/gcc.opt	
+src/g64/g64_4a8f0.cpp	G64_4A8F	src/g25/gcc.opt	
+src/g64/g64_5de90.cpp	G64_5DE9	src/g25/gcc.opt	
+src/g64/g64_65114.c	G64_6511	src/g25/gcc.opt	src/g64/flags_6649c.opt
+src/g64/g64_65148.c	G64_6514	src/g25/gcc.opt	src/g64/flags_65148.opt
+src/g64/g64_2c0c4.cpp	G64_2C0C	src/g25/gcc.opt	
+src/g64/g64_4550.cpp	G64_4550	src/g25/gcc.opt	src/g64/flags_47b0.opt
+src/g64/g64_1d024.cpp	G64_1D02	src/g25/gcc.opt	
+src/g64/g64_499e0.cpp	G64_499E	src/g25/gcc.opt	
+src/g64/g64_4a440.cpp	G64_4A44	src/g25/gcc.opt	
+src/g64/g64_65368.cpp	G64_6536	src/g25/gcc.opt	src/g64/flags_6649c.opt
+src/g64/g64_8e6c.c	G64_8E6C	src/g25/gcc.opt	src/g64/flags_47b0.opt
+src/g64/g64_32078.c	G64_3207	src/g25/gcc.opt	
+src/g64/g64_336a8.c	G64_336A	src/g25/gcc.opt	
+src/g64/g64_5db00.cpp	G64_5DB0	src/g25/gcc.opt	
+src/g64/g64_8f2c.c	G64_8F2C	src/g25/gcc.opt	src/g64/flags_47b0.opt
+src/g64/g64_93c4.c	G64_93C4	src/g25/gcc.opt	
+src/g64/g64_1cd74.cpp	G64_1CD7	src/g25/gcc.opt	
+src/g64/g64_33768.c	G64_3376	src/g25/gcc.opt	
+src/g64/g64_4b600.cpp	G64_4B60	src/g25/gcc.opt	
+src/g64/g64_4be20.cpp	G64_4BE2	src/g25/gcc.opt	
+src/g64/g64_5ffd0.c	G64_5FFD	src/g25/gcc.opt	
+src/g64/g64_5d6c.cpp	G64_5D6C	src/g25/gcc.opt	src/g64/flags_47b0.opt
+src/g64/g64_61cc.c	G64_61CC	src/g25/gcc.opt	src/g64/flags_47b0.opt
+src/g64/g64_9144.c	G64_9144	src/g25/gcc.opt	
+src/g64/g64_22a68.cpp	G64_22A6	src/g25/gcc.opt	
+src/g64/g64_5dbd0.cpp	G64_5DBD	src/g25/gcc.opt	
+src/g64/g64_a650.c	G64_A650	src/g25/gcc.opt	
+src/g64/g64_4099c.cpp	G64_4099	src/g25/gcc.opt	
+src/g64/g64_5f4c0.c	G64_5F4C	src/g25/gcc.opt	
+src/g64/g64_65508.c	G64_6550	src/g25/gcc.opt	src/g64/flags_6649c.opt
+src/g64/g64_65648.c	G64_6564	src/g25/gcc.opt	src/g64/flags_65148.opt
+src/g64/g64_666dc.c	G64_666D	src/g25/gcc.opt	src/g64/flags_6649c.opt
+src/g64/g64_3450.c	G64_3450	src/g25/gcc.opt	src/g64/flags_3450.opt
+src/g64/g64_9364.c	G64_9364	src/g25/gcc.opt	
+src/g64/g64_30338.c	G64_3033	src/g25/gcc.opt	
+src/g64/g64_31f68.cpp	G64_31F6	src/g25/gcc.opt	
+src/g64/g64_34bb8.cpp	G64_34BB	src/g25/gcc.opt	src/g64/flags_34bb8.opt
+src/g64/g64_5224c.c	G64_5224	src/g25/gcc.opt	
+src/g64/g64_5d830.c	G64_5D83	src/g25/gcc.opt	
+src/g64/g64_5e180.c	G64_5E18	src/g25/gcc.opt	
+src/g64/g64_654a8.c	G64_654A	src/g25/gcc.opt	
+src/g63/g63_11b54.cpp	G63_11B5	src/g25/gcc.opt	
+src/g63/g63_28e2c.c	G63_28E2	src/g25/gcc.opt	
+src/g63/g63_42410.c	G63_4241	src/g25/gcc.opt	
+src/g65/g65_24f28.c	G65_24F2	src/g25/gcc.opt	
+src/g65/g65_38a8c.c	G65_38A8	src/g25/gcc.opt	src/g65/flags_mf0.opt
+src/g65/g65_38f9c.c	G65_38F9	src/g25/gcc.opt	src/g65/flags_mf0.opt
+src/g65/g65_3947c.c	G65_3947	src/g25/gcc.opt	src/g65/flags_mf0.opt
+src/g65/g65_39f6c.c	G65_39F6	src/g25/gcc.opt	
+src/g65/g65_3a4dc.c	G65_3A4D	src/g25/gcc.opt	src/g65/flags_mf0.opt
+src/g65/g65_3b1bc.c	G65_3B1B	src/g25/gcc.opt	src/g65/flags_mf0.opt
+src/g65/g65_3b6bc.c	G65_3B6B	src/g25/gcc.opt	
+src/g65/g65_3be9c.c	G65_3BE9	src/g25/gcc.opt	
+src/g65/g65_3c70c.c	G65_3C70	src/g25/gcc.opt	
+src/g65/g65_3d49c.c	G65_3D49	src/g25/gcc.opt	
+src/g65/g65_3f54c.c	G65_3F54	src/g25/gcc.opt	
+src/g65/g65_3fd1c.c	G65_3FD1	src/g25/gcc.opt	
+src/g65/g65_4a430.c	G65_4A43	src/g25/gcc.opt	src/g65/flags_mf0.opt
+src/g65/g65_5b83c.c	G65_5B83	src/g25/gcc.opt	
+src/g64/g64_2d60.c	G64_2D60	src/g25/gcc.opt	
+src/g64/g64_5e0b0.c	G64_5E0B	src/g25/gcc.opt	
+src/g64/g64_65b80.c	G64_65B8	src/g25/gcc.opt	src/g64/flags_6649c.opt
+src/g64/g64_6666c.c	G64_6666	src/g25/gcc.opt	
+src/g64/g64_64394.c	G64_6439	src/g25/gcc.opt	
+src/g64/g64_65448.c	G64_6544	src/g25/gcc.opt	src/g64/flags_65448.opt
+src/g40/g40_37fcc.c	G40_37FC	src/g25/gcc.opt	
+src/tf/tf_37d0.c	TF_0020	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_37e0.c	TF_0030	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_3a70.c	TF_0040	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_4770.c	TF_0260	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_4a30.c	TF_0090	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_4b40.c	TF_00C0	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_5efc.c	TF_0070	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_5f1c.c	TF_00F0	src/g25/gcc.opt	src/to/flags_fp_mf0_mj2.opt
+src/tf/tf_5f4c.c	TF_01C0	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_5f8c.c	TF_0120	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_60dc.c	TF_0150	src/g25/gcc.opt	src/to/flags_fp.opt
+src/tf/tf_610c.c	TF_0200	src/g25/gcc.opt	src/to/flags_fp.opt
+src/to/to_9234.c	TO_12A0	src/g25/gcc.opt	
+src/to/to_92d4.c	TO_12C0	src/g25/gcc.opt	
+src/to/to_92f4.c	TO_1560	src/g25/gcc.opt	src/to/flags_mf0_mj2.opt
+src/to/to_9474.c	TO_1650	src/g25/gcc.opt	
+src/to/to_94b4.cpp	TO_1690	src/g25/gcc.opt	
+src/to/to_94f4.c	TO_16D0	src/g25/gcc.opt	
+src/to/to_9534.c	TO_1710	src/g25/gcc.opt	src/to/flags_mf0_mj2.opt
+src/to/to_9554.c	TO_1730	src/g25/gcc.opt	
+src/to/to_95b4.c	TO_1740	src/g25/gcc.opt	
+src/to/to_98c0.cpp	TO_0030	src/g25/gcc.opt	
+src/to/to_9900.c	TO_0010	src/g25/gcc.opt	
+src/to/to_9920.c	TO_00A0	src/g25/gcc.opt	
+src/to/to_a750.c	TO_1590	src/g25/gcc.opt	
+src/to/to_163e0.c	TO_1300	src/g25/gcc.opt	
+src/to/to_16c20.c	TO_1330	src/g25/gcc.opt	
+src/to/to_1cd34.c	TO_1370	src/g25/gcc.opt	
+src/to/to_20148.c	TO_0E50	src/g25/gcc.opt	src/to/flags_mf0.opt
+src/to/to_201f8.c	TO_0140	src/g25/gcc.opt	src/to/flags_mj5.opt
+src/to/to_20228.c	TO_0E70	src/g25/gcc.opt	
+src/to/to_21298.c	TO_0170	src/g25/gcc.opt	
+src/to/to_212c8.c	TO_0E90	src/g25/gcc.opt	src/to/flags_mf0_mj2.opt
+src/to/to_21608.c	TO_0EB0	src/g25/gcc.opt	
+src/to/to_21978.c	TO_0ED0	src/g25/gcc.opt	
+src/to/to_22a18.cpp	TO_01A0	src/g25/gcc.opt	
+src/to/to_22a48.c	TO_0EF0	src/g25/gcc.opt	
+src/to/to_22c98.c	TO_0F10	src/g25/gcc.opt	
+src/to/to_22e88.c	TO_0F30	src/g25/gcc.opt	
+src/to/to_23048.c	TO_0F50	src/g25/gcc.opt	
+src/to/to_23ab8.c	TO_01D0	src/g25/gcc.opt	
+src/to/to_23ae8.c	TO_0F70	src/g25/gcc.opt	
+src/to/to_23c78.c	TO_00F0	src/g25/gcc.opt	
+src/to/to_24988.c	TO_1440	src/g25/gcc.opt	
+src/to/to_24f38.c	TO_0F90	src/g25/gcc.opt	
+src/to/to_24fe8.c	TO_0200	src/g25/gcc.opt	
+src/to/to_25018.c	TO_0FB0	src/g25/gcc.opt	
+src/to/to_25708.c	TO_0FD0	src/g25/gcc.opt	
+src/to/to_26788.c	TO_0FF0	src/g25/gcc.opt	
+src/to/to_268a8.c	TO_1010	src/g25/gcc.opt	
+src/to/to_26c68.cpp	TO_0230	src/g25/gcc.opt	
+src/to/to_26c98.c	TO_1030	src/g25/gcc.opt	
+src/to/to_27c18.c	TO_1050	src/g25/gcc.opt	
+src/to/to_2b0f0.c	TO_1460	src/g25/gcc.opt	
+src/to/to_2b474.cpp	TO_04F0	src/g25/gcc.opt	src/to/flags_mf0.opt
+src/to/to_2b564.c	TO_0510	src/g25/gcc.opt	
+src/to/to_2b5f4.c	TO_0090	src/g25/gcc.opt	
+src/to/to_2b604.c	TO_0530	src/g25/gcc.opt	
+src/to/to_2ba94.c	TO_0550	src/g25/gcc.opt	
+src/to/to_2bc94.c	TO_0570	src/g25/gcc.opt	src/to/flags_mj2.opt
+src/to/to_2bd24.c	TO_00C0	src/g25/gcc.opt	
+src/to/to_2bd54.c	TO_0590	src/g25/gcc.opt	
+src/to/to_2bf64.c	TO_05B0	src/g25/gcc.opt	
+src/to/to_2c1b4.cpp	TO_05D0	src/g25/gcc.opt	src/to/flags_mf0.opt
+src/to/to_2c2c4.c	TO_05F0	src/g25/gcc.opt	
+src/to/to_2c924.c	TO_0610	src/g25/gcc.opt	
+src/to/to_2c994.c	TO_1480	src/g25/gcc.opt	src/to/flags_mf0.opt
+src/to/to_2c9d4.c	TO_0630	src/g25/gcc.opt	
+src/to/to_2cbe4.c	TO_0650	src/g25/gcc.opt	
+src/to/to_2cf14.c	TO_0670	src/g25/gcc.opt	
+src/to/to_2d374.c	TO_0690	src/g25/gcc.opt	
+src/to/to_2d3e4.c	TO_0260	src/g25/gcc.opt	
+src/to/to_2d414.c	TO_06B0	src/g25/gcc.opt	
+src/to/to_2d994.c	TO_06D0	src/g25/gcc.opt	
+src/to/to_2da94.c	TO_06F0	src/g25/gcc.opt	
+src/to/to_2e8b8.c	TO_0710	src/g25/gcc.opt	
+src/to/to_2ed08.c	TO_0730	src/g25/gcc.opt	
+src/to/to_2f038.c	TO_0750	src/g25/gcc.opt	
+src/to/to_2f258.c	TO_0120	src/g25/gcc.opt	
+src/to/to_2f278.c	TO_0770	src/g25/gcc.opt	
+src/to/to_2f538.c	TO_02D0	src/g25/gcc.opt	
+src/to/to_2f558.c	TO_0790	src/g25/gcc.opt	
+src/to/to_2f818.c	TO_02F0	src/g25/gcc.opt	
+src/to/to_2f838.c	TO_07B0	src/g25/gcc.opt	
+src/to/to_2faa8.c	TO_0310	src/g25/gcc.opt	
+src/to/to_2fac8.c	TO_07D0	src/g25/gcc.opt	
+src/to/to_2fca8.c	TO_0330	src/g25/gcc.opt	
+src/to/to_2fcc8.c	TO_07F0	src/g25/gcc.opt	
+src/to/to_2ff48.c	TO_0350	src/g25/gcc.opt	
+src/to/to_2ff68.c	TO_0810	src/g25/gcc.opt	
+src/to/to_30208.c	TO_0830	src/g25/gcc.opt	
+src/to/to_30358.c	TO_0850	src/g25/gcc.opt	src/to/flags_mf0_mj2.opt
+src/to/to_30838.c	TO_0870	src/g25/gcc.opt	
+src/to/to_30d38.c	TO_0890	src/g25/gcc.opt	
+src/to/to_30e98.c	TO_08B0	src/g25/gcc.opt	
+src/to/to_31008.c	TO_08D0	src/g25/gcc.opt	
+src/to/to_313b8.c	TO_08F0	src/g25/gcc.opt	
+src/to/to_31e28.c	TO_0910	src/g25/gcc.opt	
+src/to/to_31ff8.c	TO_0930	src/g25/gcc.opt	
+src/to/to_32138.c	TO_0950	src/g25/gcc.opt	
+src/to/to_323e8.c	TO_0970	src/g25/gcc.opt	
+src/to/to_32558.c	TO_0990	src/g25/gcc.opt	
+src/to/to_32748.c	TO_09B0	src/g25/gcc.opt	
+src/to/to_33238.c	TO_09D0	src/g25/gcc.opt	
+src/to/to_33688.c	TO_09F0	src/g25/gcc.opt	
+src/to/to_33d98.c	TO_0A10	src/g25/gcc.opt	
+src/to/to_33f08.c	TO_0A30	src/g25/gcc.opt	
+src/to/to_34068.c	TO_0A50	src/g25/gcc.opt	
+src/to/to_34308.c	TO_0A70	src/g25/gcc.opt	
+src/to/to_34748.c	TO_0A90	src/g25/gcc.opt	
+src/to/to_34a78.c	TO_0AB0	src/g25/gcc.opt	
+src/to/to_34c48.c	TO_0AD0	src/g25/gcc.opt	
+src/to/to_34ef8.c	TO_0AF0	src/g25/gcc.opt	
+src/to/to_351e8.c	TO_0B10	src/g25/gcc.opt	
+src/to/to_35568.c	TO_0B30	src/g25/gcc.opt	
+src/to/to_35808.c	TO_0B50	src/g25/gcc.opt	
+src/to/to_35fc8.c	TO_0B70	src/g25/gcc.opt	
+src/to/to_36048.c	TO_0290	src/g25/gcc.opt	
+src/to/to_36078.c	TO_0B90	src/g25/gcc.opt	
+src/to/to_36308.c	TO_0BB0	src/g25/gcc.opt	
+src/to/to_365a8.c	TO_0BD0	src/g25/gcc.opt	
+src/to/to_36858.c	TO_0BF0	src/g25/gcc.opt	
+src/to/to_36ac8.c	TO_0C10	src/g25/gcc.opt	
+src/to/to_36d58.c	TO_0C30	src/g25/gcc.opt	
+src/to/to_38a9c.c	TO_03A0	src/g25/gcc.opt	
+src/to/to_38fac.c	TO_03C0	src/g25/gcc.opt	
+src/to/to_3948c.c	TO_0C50	src/g25/gcc.opt	
+src/to/to_39a5c.c	TO_0C70	src/g25/gcc.opt	
+src/to/to_39f7c.c	TO_0C90	src/g25/gcc.opt	
+src/to/to_3a4ec.c	TO_03E0	src/g25/gcc.opt	
+src/to/to_3b1cc.c	TO_0CB0	src/g25/gcc.opt	
+src/to/to_3b6cc.c	TO_0CD0	src/g25/gcc.opt	
+src/to/to_3beac.c	TO_0CF0	src/g25/gcc.opt	
+src/to/to_3c20c.c	TO_0D10	src/g25/gcc.opt	
+src/to/to_3c71c.c	TO_0D30	src/g25/gcc.opt	
+src/to/to_3d4ac.c	TO_0D50	src/g25/gcc.opt	
+src/to/to_3dcac.c	TO_0D70	src/g25/gcc.opt	
+src/to/to_3f55c.cpp	TO_0D90	src/g25/gcc.opt	
+src/to/to_3fd2c.c	TO_0DB0	src/g25/gcc.opt	
+src/to/to_40a2c.c	TO_0DD0	src/g25/gcc.opt	
+src/to/to_4106c.c	TO_0DF0	src/g25/gcc.opt	
+src/to/to_49da0.c	TO_13D0	src/g25/gcc.opt	src/to/flags_mj0.opt
+src/to/to_49dd0.c	TO_13B0	src/g25/gcc.opt	
+src/to/to_49df0.c	TO_1400	src/g25/gcc.opt	
+src/to/to_4b490.c	TO_1520	src/g25/gcc.opt	
+src/to/to_5d020.c	TO_0420	src/g25/gcc.opt	
+src/to/to_5d030.c	TO_0430	src/g25/gcc.opt	
+src/to/to_5d880.c	TO_02C0	src/g25/gcc.opt	
+src/to/to_5d8e0.c	TO_10D0	src/g25/gcc.opt	
+src/to/to_5d920.c	TO_1110	src/g25/gcc.opt	
+src/to/to_5d940.c	TO_0070	src/g25/gcc.opt	
+src/to/to_5d950.c	TO_1130	src/g25/gcc.opt	
+src/to/to_5d990.c	TO_1170	src/g25/gcc.opt	
+src/to/to_5d9b0.c	TO_1190	src/g25/gcc.opt	
+src/to/to_5da90.c	TO_11B0	src/g25/gcc.opt	
+src/to/to_5dab0.c	TO_1070	src/g25/gcc.opt	
+src/to/to_5dad0.c	TO_1090	src/g25/gcc.opt	
+src/to/to_5daf0.c	TO_11D0	src/g25/gcc.opt	
+src/to/to_5dbc0.c	TO_0080	src/g25/gcc.opt	
+src/to/to_5ddd0.c	TO_11E0	src/g25/gcc.opt	
+src/to/to_5de00.c	TO_1210	src/g25/gcc.opt	
+src/to/to_5de40.c	TO_1250	src/g25/gcc.opt	
+src/to/to_5de50.c	TO_1260	src/g25/gcc.opt	
+src/to/to_5de70.c	TO_1280	src/g25/gcc.opt	
+src/to/to_647a4.c	TO_10B0	src/g25/gcc.opt	
+src/to/to_647b4.c	TO_10C0	src/g25/gcc.opt	
+src/to/to_650e4.c	TO_14C0	src/g25/gcc.opt	
+src/to/to_65438.c	TO_12F0	src/g25/gcc.opt	
+src/to/to_654f8.cpp	TO_12E0	src/g25/gcc.opt	
+src/tx/tx_6614c.c	TX_0010	src/g25/gcc.opt	
+src/to/to_6631c.cpp	TO_14F0	src/g25/gcc.opt	
+src/to/to_6675c.c	TO_15D0	src/g25/gcc.opt	src/to/flags_mf0_mj2.opt
